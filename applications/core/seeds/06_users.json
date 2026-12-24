@@ -53,5 +53,60 @@
     "status": "ACTIVE",
     "assigned_store_id": null,
     "assigned_facility_id": null
+  },
+  {
+    "id": "e0000000-0000-0000-0000-000000000011",
+    "organization_id": "a0000000-0000-0000-0000-000000000001",
+    "email": "vincent@owner.com",
+    "phone": "08111000011",
+    "password_hash": "$2a$10$9Phwivh1ORjwYborpJvfH.sAJFO3vjbXAXDcFklSQlgeA7iHiza1W",
+    "full_name": "Vincent Owner",
+    "status": "ACTIVE",
+    "assigned_store_id": null,
+    "assigned_facility_id": null
+  },
+  {
+    "id": "e0000000-0000-0000-0000-000000000012",
+    "organization_id": "a0000000-0000-0000-0000-000000000001",
+    "email": "admin@mail.com",
+    "phone": "08111000012",
+    "password_hash": "$2a$10$9Phwivh1ORjwYborpJvfH.sAJFO3vjbXAXDcFklSQlgeA7iHiza1W",
+    "full_name": "Admin Mail",
+    "status": "ACTIVE",
+    "assigned_store_id": null,
+    "assigned_facility_id": null
+  },
+  {
+    "id": "e0000000-0000-0000-0000-000000000013",
+    "organization_id": "a0000000-0000-0000-0000-000000000001",
+    "email": "tests@mail.com",
+    "phone": "08111000013",
+    "password_hash": "$2a$10$9Phwivh1ORjwYborpJvfH.sAJFO3vjbXAXDcFklSQlgeA7iHiza1W",
+    "full_name": "Tests Admin",
+    "status": "ACTIVE",
+    "assigned_store_id": null,
+    "assigned_facility_id": null
+  },
+  {
+    "id": "e0000000-0000-0000-0000-000000000014",
+    "organization_id": "a0000000-0000-0000-0000-000000000001",
+    "email": "dino@mail.com",
+    "phone": "08111000014",
+    "password_hash": "$2a$10$9Phwivh1ORjwYborpJvfH.sAJFO3vjbXAXDcFklSQlgeA7iHiza1W",
+    "full_name": "Dino Staff",
+    "status": "ACTIVE",
+    "assigned_store_id": "c0000000-0000-0000-0000-000000000001",
+    "assigned_facility_id": null
+  },
+  {
+    "id": "e0000000-0000-0000-0000-000000000015",
+    "organization_id": "a0000000-0000-0000-0000-000000000001",
+    "email": "dina@mail.com",
+    "phone": "08111000015",
+    "password_hash": "$2a$10$9Phwivh1ORjwYborpJvfH.sAJFO3vjbXAXDcFklSQlgeA7iHiza1W",
+    "full_name": "Dina Customer",
+    "status": "ACTIVE",
+    "assigned_store_id": null,
+    "assigned_facility_id": null
   }
 ]

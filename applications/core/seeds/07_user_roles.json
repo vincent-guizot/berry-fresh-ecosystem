@@ -1,0 +1,12 @@
+[
+  { "user_email": "admin@berryfresh.com", "role_code": "ADMIN" },
+  { "user_email": "cashier@berryfresh.com", "role_code": "CASHIER" },
+  { "user_email": "manager@berryfresh.com", "role_code": "MANAGER" },
+  { "user_email": "warehouse@berryfresh.com", "role_code": "WAREHOUSE" },
+  { "user_email": "customer@berryfresh.com", "role_code": "CUSTOMER" },
+  { "user_email": "vincent@owner.com", "role_code": "OWNER" },
+  { "user_email": "admin@mail.com", "role_code": "ADMIN" },
+  { "user_email": "tests@mail.com", "role_code": "ADMIN" },
+  { "user_email": "dino@mail.com", "role_code": "CASHIER" },
+  { "user_email": "dina@mail.com", "role_code": "CUSTOMER" }
+]
