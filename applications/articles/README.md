@@ -14,14 +14,14 @@ Pusat riset sains rantai dingin, edukasi nutrisi buah berry, dan artikel agrikul
 
 ### 1. Menjalankan Server API (Port 5000)
 ```bash
-cd apps/articles/server
+cd applications/articles/server
 npm install
 npm run dev
 ```
 
 ### 2. Menjalankan UI Pembaca Artikel (Port 5173)
 ```bash
-cd apps/articles/ui
+cd applications/articles/ui
 npm install
 npm run dev
 ```
