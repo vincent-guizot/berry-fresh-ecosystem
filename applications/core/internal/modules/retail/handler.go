@@ -6,6 +6,8 @@ import (
 	"math"
 	"time"
 
+	"berryfresh/core/internal/common/contract"
+	"berryfresh/core/internal/constants"
 	"berryfresh/core/internal/database"
 	"berryfresh/core/internal/outbox"
 
@@ -80,11 +82,11 @@ func (h *RetailHandler) GetCurrentShift(c fiber.Ctx) error {
 		)
 
 		if err == nil {
-			return c.JSON(fiber.Map{"success": true, "data": shift})
+			return contract.OK(c, "Current shift retrieved successfully", shift, nil)
 		}
 	}
 
-	return c.JSON(fiber.Map{"success": true, "data": fallbackShift})
+	return contract.OK(c, "Current shift retrieved successfully", fallbackShift, nil)
 }
 
 func (h *RetailHandler) GetShiftHistory(c fiber.Ctx) error {
@@ -124,31 +126,33 @@ func (h *RetailHandler) GetShiftHistory(c fiber.Ctx) error {
 				}
 			}
 			if len(list) > 0 {
-				return c.JSON(fiber.Map{"success": true, "data": list})
+				return contract.OK(c, "Shift history retrieved successfully", list, fiber.Map{
+					"count": len(list),
+				})
 			}
 		}
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"data": []ShiftSession{
-			*fallbackShift,
-			{
-				ID:                     "50000000-0000-0000-0000-000000000002",
-				RegisterCode:           "POS-REG-01",
-				StoreName:              "Store Jakarta Central",
-				CashierName:            "Budi Hartono",
-				OpenedAt:               "2026-11-07 14:00",
-				ClosedAt:               "2026-11-07 22:00",
-				OpeningCashFloatCents:  200000,
-				ClosingCashActualCents: 4320000,
-				ExpectedCashCents:      4320000,
-				CashDiscrepancyCents:   0,
-				Status:                 "RECONCILED",
-				TotalTransactions:      36,
-				TotalRevenueCents:      4120000,
-			},
+	fallbackList := []ShiftSession{
+		*fallbackShift,
+		{
+			ID:                     "50000000-0000-0000-0000-000000000002",
+			RegisterCode:           "POS-REG-01",
+			StoreName:              "Store Jakarta Central",
+			CashierName:            "Budi Hartono",
+			OpenedAt:               "2026-11-07 14:00",
+			ClosedAt:               "2026-11-07 22:00",
+			OpeningCashFloatCents:  200000,
+			ClosingCashActualCents: 4320000,
+			ExpectedCashCents:      4320000,
+			CashDiscrepancyCents:   0,
+			Status:                 "RECONCILED",
+			TotalTransactions:      36,
+			TotalRevenueCents:      4120000,
 		},
+	}
+	return contract.OK(c, "Shift history retrieved successfully", fallbackList, fiber.Map{
+		"count": len(fallbackList),
 	})
 }
 
@@ -160,7 +164,7 @@ type OpenShiftRequest struct {
 func (h *RetailHandler) OpenShift(c fiber.Ctx) error {
 	var req OpenShiftRequest
 	if err := c.Bind().Body(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"success": false, "message": "Invalid request body"})
+		return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeBadRequest, "Invalid request body", nil)
 	}
 
 	cashierID := "e0000000-0000-0000-0000-000000000002" // default cashier Siti Rahma
@@ -215,7 +219,7 @@ func (h *RetailHandler) OpenShift(c fiber.Ctx) error {
 				"opened_at":    time.Now().Format(time.RFC3339),
 			})
 
-			return c.JSON(fiber.Map{"success": true, "data": fallbackShift})
+			return contract.OK(c, "Shift opened successfully", fallbackShift, nil)
 		}
 	}
 
@@ -226,7 +230,7 @@ func (h *RetailHandler) OpenShift(c fiber.Ctx) error {
 	fallbackShift.Status = "OPEN"
 	fallbackShift.OpenedAt = time.Now().Format(time.RFC3339)
 
-	return c.JSON(fiber.Map{"success": true, "data": fallbackShift})
+	return contract.OK(c, "Shift opened successfully", fallbackShift, nil)
 }
 
 type CloseShiftRequest struct {
@@ -237,7 +241,7 @@ type CloseShiftRequest struct {
 func (h *RetailHandler) CloseShift(c fiber.Ctx) error {
 	var req CloseShiftRequest
 	if err := c.Bind().Body(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"success": false, "message": "Invalid request body"})
+		return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeBadRequest, "Invalid request body", nil)
 	}
 
 	ctx, cancel := context.WithTimeout(c.Context(), 5*time.Second)
@@ -278,19 +282,16 @@ func (h *RetailHandler) CloseShift(c fiber.Ctx) error {
 				"closed_at":     time.Now().Format(time.RFC3339),
 			})
 
-			return c.JSON(fiber.Map{
-				"success": true,
-				"data": fiber.Map{
-					"shift_id":              shiftID,
-					"status":                "RECONCILED",
-					"opening_cash_cents":    openingCash,
-					"total_sales_cents":     totalSales,
-					"expected_cash_cents":   expectedCash,
-					"actual_cash_cents":     req.ActualCashCents,
-					"discrepancy_cents":     discrepancy,
-					"reconciliation_status": discrepancy == 0,
-				},
-			})
+			return contract.OK(c, "Shift closed and reconciled successfully", fiber.Map{
+				"shift_id":              shiftID,
+				"status":                "RECONCILED",
+				"opening_cash_cents":    openingCash,
+				"total_sales_cents":     totalSales,
+				"expected_cash_cents":   expectedCash,
+				"actual_cash_cents":     req.ActualCashCents,
+				"discrepancy_cents":     discrepancy,
+				"reconciliation_status": discrepancy == 0,
+			}, nil)
 		}
 	}
 
@@ -298,19 +299,16 @@ func (h *RetailHandler) CloseShift(c fiber.Ctx) error {
 	discrepancy := req.ActualCashCents - expectedCash
 	fallbackShift.Status = "CLOSED"
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"data": fiber.Map{
-			"shift_id":              fallbackShift.ID,
-			"status":                "CLOSED",
-			"opening_cash_cents":    fallbackShift.OpeningCashFloatCents,
-			"total_sales_cents":     fallbackShift.TotalRevenueCents,
-			"expected_cash_cents":   expectedCash,
-			"actual_cash_cents":     req.ActualCashCents,
-			"discrepancy_cents":     discrepancy,
-			"reconciliation_status": discrepancy == 0,
-		},
-	})
+	return contract.OK(c, "Shift closed successfully", fiber.Map{
+		"shift_id":              fallbackShift.ID,
+		"status":                "CLOSED",
+		"opening_cash_cents":    fallbackShift.OpeningCashFloatCents,
+		"total_sales_cents":     fallbackShift.TotalRevenueCents,
+		"expected_cash_cents":   expectedCash,
+		"actual_cash_cents":     req.ActualCashCents,
+		"discrepancy_cents":     discrepancy,
+		"reconciliation_status": discrepancy == 0,
+	}, nil)
 }
 
 type CartItemInput struct {
@@ -339,7 +337,7 @@ type POSCheckoutRequest struct {
 func (h *RetailHandler) CheckoutSale(c fiber.Ctx) error {
 	var req POSCheckoutRequest
 	if err := c.Bind().Body(&req); err != nil || len(req.Items) == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"success": false, "message": "Invalid checkout payload: items required"})
+		return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeValidation, "Invalid checkout payload: items required", nil)
 	}
 
 	receiptNumber := req.ReceiptNumber
@@ -357,30 +355,26 @@ func (h *RetailHandler) CheckoutSale(c fiber.Ctx) error {
 		err := h.db.Pool.QueryRow(ctx, "SELECT id::text, total_amount_cents FROM retail.pos_sales WHERE receipt_number = $1", receiptNumber).Scan(&existingID, &existingTotal)
 		if err == nil {
 			// Already processed! Return existing receipt idempotently
-			return c.JSON(fiber.Map{
-				"success": true,
-				"message": "Sale already processed (Idempotent response)",
-				"data": fiber.Map{
-					"receipt_number":      receiptNumber,
-					"transacted_at":       time.Now().Format("2006-01-02 15:04:05"),
-					"register_code":       "POS-REG-01",
-					"cashier_name":        fallbackShift.CashierName,
-					"items":               req.Items,
-					"subtotal_cents":      req.SubtotalCents,
-					"tax_cents":           req.TaxCents,
-					"total_amount_cents":  existingTotal,
-					"payment_method":      req.PaymentMethod,
-					"cash_tendered_cents": req.CashTenderedCents,
-					"cash_change_cents":   math.Max(0, float64(req.CashTenderedCents-existingTotal)),
-					"idempotent":          true,
-				},
-			})
+			return contract.OK(c, "Sale already processed (Idempotent response)", fiber.Map{
+				"receipt_number":      receiptNumber,
+				"transacted_at":       time.Now().Format("2006-01-02 15:04:05"),
+				"register_code":       "POS-REG-01",
+				"cashier_name":        fallbackShift.CashierName,
+				"items":               req.Items,
+				"subtotal_cents":      req.SubtotalCents,
+				"tax_cents":           req.TaxCents,
+				"total_amount_cents":  existingTotal,
+				"payment_method":      req.PaymentMethod,
+				"cash_tendered_cents": req.CashTenderedCents,
+				"cash_change_cents":   math.Max(0, float64(req.CashTenderedCents-existingTotal)),
+				"idempotent":          true,
+			}, fiber.Map{"duplicate": true})
 		}
 
 		// Begin ACID Transaction
 		tx, err := h.db.Pool.Begin(ctx)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to begin sale transaction"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to begin sale transaction", nil)
 		}
 		defer tx.Rollback(ctx)
 
@@ -416,10 +410,7 @@ func (h *RetailHandler) CheckoutSale(c fiber.Ctx) error {
 			`, item.ProductID).Scan(&prodID, &isCatchWeight, &basePriceCents)
 
 			if err != nil {
-				return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-					"success": false,
-					"message": fmt.Sprintf("Item %d: Product '%s' not found", idx+1, item.ProductID),
-				})
+				return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeValidation, fmt.Sprintf("Item %d: Product '%s' not found", idx+1, item.ProductID), nil)
 			}
 
 			var lineTotal int64
@@ -514,10 +505,7 @@ func (h *RetailHandler) CheckoutSale(c fiber.Ctx) error {
 			req.PaymentMethod, req.CashTenderedCents, math.Max(0, float64(req.CashTenderedCents-calculatedTotal))).Scan(&saleID)
 
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"success": false,
-				"message": fmt.Sprintf("Failed to record POS sale: %v", err),
-			})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, fmt.Sprintf("Failed to record POS sale: %v", err), nil)
 		}
 
 		// 4. Create POS Items
@@ -554,10 +542,7 @@ func (h *RetailHandler) CheckoutSale(c fiber.Ctx) error {
 
 		// Commit
 		if err := tx.Commit(ctx); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"success": false,
-				"message": "Failed to commit POS sale",
-			})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to commit POS sale", nil)
 		}
 
 		changeCents := int64(0)
@@ -568,45 +553,39 @@ func (h *RetailHandler) CheckoutSale(c fiber.Ctx) error {
 		fallbackShift.TotalTransactions++
 		fallbackShift.TotalRevenueCents += calculatedTotal
 
-		return c.JSON(fiber.Map{
-			"success": true,
-			"data": fiber.Map{
-				"receipt_number":      receiptNumber,
-				"transacted_at":       time.Now().Format("2006-01-02 15:04:05"),
-				"register_code":       "POS-REG-01",
-				"cashier_name":        fallbackShift.CashierName,
-				"items":               req.Items,
-				"subtotal_cents":      calculatedSubtotal,
-				"discount_cents":      0,
-				"tax_cents":           calculatedTax,
-				"total_amount_cents":  calculatedTotal,
-				"payment_method":      req.PaymentMethod,
-				"cash_tendered_cents": req.CashTenderedCents,
-				"cash_change_cents":   changeCents,
-			},
-		})
+		return contract.OK(c, "POS sale completed successfully", fiber.Map{
+			"receipt_number":      receiptNumber,
+			"transacted_at":       time.Now().Format("2006-01-02 15:04:05"),
+			"register_code":       "POS-REG-01",
+			"cashier_name":        fallbackShift.CashierName,
+			"items":               req.Items,
+			"subtotal_cents":      calculatedSubtotal,
+			"discount_cents":      0,
+			"tax_cents":           calculatedTax,
+			"total_amount_cents":  calculatedTotal,
+			"payment_method":      req.PaymentMethod,
+			"cash_tendered_cents": req.CashTenderedCents,
+			"cash_change_cents":   changeCents,
+		}, nil)
 	}
 
 	// Fallback response for isolated mode
 	fallbackShift.TotalTransactions++
 	fallbackShift.TotalRevenueCents += req.TotalAmountCents
-	return c.JSON(fiber.Map{
-		"success": true,
-		"data": fiber.Map{
-			"receipt_number":      receiptNumber,
-			"transacted_at":       time.Now().Format("2006-01-02 15:04:05"),
-			"register_code":       fallbackShift.RegisterCode,
-			"cashier_name":        fallbackShift.CashierName,
-			"items":               req.Items,
-			"subtotal_cents":      req.SubtotalCents,
-			"discount_cents":      0,
-			"tax_cents":           req.TaxCents,
-			"total_amount_cents":  req.TotalAmountCents,
-			"payment_method":      req.PaymentMethod,
-			"cash_tendered_cents": req.CashTenderedCents,
-			"cash_change_cents":   math.Max(0, float64(req.CashTenderedCents-req.TotalAmountCents)),
-		},
-	})
+	return contract.OK(c, "POS sale completed successfully", fiber.Map{
+		"receipt_number":      receiptNumber,
+		"transacted_at":       time.Now().Format("2006-01-02 15:04:05"),
+		"register_code":       fallbackShift.RegisterCode,
+		"cashier_name":        fallbackShift.CashierName,
+		"items":               req.Items,
+		"subtotal_cents":      req.SubtotalCents,
+		"discount_cents":      0,
+		"tax_cents":           req.TaxCents,
+		"total_amount_cents":  req.TotalAmountCents,
+		"payment_method":      req.PaymentMethod,
+		"cash_tendered_cents": req.CashTenderedCents,
+		"cash_change_cents":   math.Max(0, float64(req.CashTenderedCents-req.TotalAmountCents)),
+	}, nil)
 }
 
 // GenerateDynamicQRIS returns a QRIS payload with dynamic amount
@@ -615,12 +594,11 @@ func (h *RetailHandler) GenerateDynamicQRIS(c fiber.Ctx) error {
 	txID := uuid.New().String()[:12]
 	qrisPayload := fmt.Sprintf("00020101021226670014ID.LINKAJA.WWW01189360091800000100010215%s520454115303360540%s5802ID5911BERRY FRESH6007JAKARTA62070703A016304BF92", txID, amount)
 
-	return c.JSON(fiber.Map{
-		"success":        true,
+	return contract.OK(c, "Dynamic QRIS generated successfully", fiber.Map{
 		"transaction_id": txID,
 		"amount":         amount,
 		"qris_string":    qrisPayload,
 		"qr_image_url":   fmt.Sprintf("https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=%s", qrisPayload),
 		"expires_in":     300,
-	})
+	}, nil)
 }

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"berryfresh/core/internal/common/contract"
+	"berryfresh/core/internal/constants"
 	"berryfresh/core/internal/database"
 	"berryfresh/core/internal/outbox"
 
@@ -47,17 +49,11 @@ type OrderCheckoutRequest struct {
 func (h *CommerceHandler) CheckoutOrder(c fiber.Ctx) error {
 	var req OrderCheckoutRequest
 	if err := c.Bind().Body(&req); err != nil || len(req.Items) == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"message": "Invalid order payload: items are required",
-		})
+		return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeValidation, "Invalid order payload: items are required", nil)
 	}
 
 	if req.CustomerName == "" || req.CustomerPhone == "" || req.DeliveryAddress == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"message": "Customer name, phone, and delivery address are required",
-		})
+		return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeValidation, "Customer name, phone, and delivery address are required", nil)
 	}
 
 	if req.PaymentMethod != "BANK_TRANSFER" {
@@ -73,7 +69,7 @@ func (h *CommerceHandler) CheckoutOrder(c fiber.Ctx) error {
 	if h.db != nil && h.db.Pool != nil {
 		tx, err := h.db.Pool.Begin(ctx)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to start checkout transaction"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to start checkout transaction", nil)
 		}
 		defer tx.Rollback(ctx)
 
@@ -82,10 +78,7 @@ func (h *CommerceHandler) CheckoutOrder(c fiber.Ctx) error {
 		itemBatchMap := make(map[string]string)
 		for idx, item := range req.Items {
 			if item.Quantity <= 0 {
-				return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-					"success": false,
-					"message": fmt.Sprintf("Item %d: Quantity must be greater than zero", idx+1),
-				})
+				return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeValidation, fmt.Sprintf("Item %d: Quantity must be greater than zero", idx+1), nil)
 			}
 
 			var prodID, primaryUOM string
@@ -101,10 +94,7 @@ func (h *CommerceHandler) CheckoutOrder(c fiber.Ctx) error {
 			`, item.ProductID).Scan(&prodID, &prodName, &primaryUOM, &basePriceCents)
 
 			if err != nil {
-				return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-					"success": false,
-					"message": fmt.Sprintf("Item %d: Product '%s' not found in master catalog", idx+1, item.ProductID),
-				})
+				return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeValidation, fmt.Sprintf("Item %d: Product '%s' not found in master catalog", idx+1, item.ProductID), nil)
 			}
 
 			lineTotal := basePriceCents * int64(item.Quantity)
@@ -206,10 +196,7 @@ func (h *CommerceHandler) CheckoutOrder(c fiber.Ctx) error {
 		`, orderNumber, customerID, addressID, calculatedSubtotal, deliveryFeeCents, totalAmountCents, req.PaymentMethod).Scan(&orderID)
 
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"success": false,
-				"message": fmt.Sprintf("Failed to create order record: %v", err),
-			})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, fmt.Sprintf("Failed to create order record: %v", err), nil)
 		}
 
 		// 6. Insert Order Items
@@ -250,33 +237,30 @@ func (h *CommerceHandler) CheckoutOrder(c fiber.Ctx) error {
 
 		// Commit
 		if err := tx.Commit(ctx); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to commit order checkout"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to commit order checkout", nil)
 		}
 
 		// Dynamic payment instruction
 		qrCodeURL := fmt.Sprintf("https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=BF-PAY-%s", orderNumber)
 		virtualAccount := fmt.Sprintf("88012%010d", time.Now().Unix()%1000000000)
 
-		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-			"success": true,
-			"data": fiber.Map{
-				"order_id":           orderID,
-				"order_number":       orderNumber,
-				"status":             "PENDING_PAYMENT",
-				"customer_name":      req.CustomerName,
-				"delivery_address":   req.DeliveryAddress,
-				"payment_method":     req.PaymentMethod,
-				"subtotal_cents":     calculatedSubtotal,
-				"delivery_fee_cents": deliveryFeeCents,
-				"total_amount_cents": totalAmountCents,
-				"items":              req.Items,
-				"items_count":        len(req.Items),
-				"created_at":         time.Now().Format(time.RFC3339),
-				"qr_code_url":        qrCodeURL,
-				"virtual_account":    virtualAccount,
-				"bank_name":          "BCA Virtual Account",
-			},
-		})
+		return contract.Created(c, "Order created successfully", fiber.Map{
+			"order_id":           orderID,
+			"order_number":       orderNumber,
+			"status":             "PENDING_PAYMENT",
+			"customer_name":      req.CustomerName,
+			"delivery_address":   req.DeliveryAddress,
+			"payment_method":     req.PaymentMethod,
+			"subtotal_cents":     calculatedSubtotal,
+			"delivery_fee_cents": deliveryFeeCents,
+			"total_amount_cents": totalAmountCents,
+			"items":              req.Items,
+			"items_count":        len(req.Items),
+			"created_at":         time.Now().Format(time.RFC3339),
+			"qr_code_url":        qrCodeURL,
+			"virtual_account":    virtualAccount,
+			"bank_name":          "BCA Virtual Account",
+		}, nil)
 	}
 
 	// Fallback calculation for isolated mode
@@ -291,24 +275,21 @@ func (h *CommerceHandler) CheckoutOrder(c fiber.Ctx) error {
 	deliveryFee := int64(25000)
 	total := subtotal + deliveryFee
 
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"success": true,
-		"data": fiber.Map{
-			"order_number":       orderNumber,
-			"status":             "PENDING_PAYMENT",
-			"customer_name":      req.CustomerName,
-			"delivery_address":   req.DeliveryAddress,
-			"payment_method":     req.PaymentMethod,
-			"subtotal_cents":     subtotal,
-			"delivery_fee_cents": deliveryFee,
-			"total_amount_cents": total,
-			"items_count":        len(req.Items),
-			"created_at":         time.Now().Format(time.RFC3339),
-			"qr_code_url":        fmt.Sprintf("https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=BF-PAY-%s", orderNumber),
-			"virtual_account":    fmt.Sprintf("88012%010d", time.Now().Unix()%1000000000),
-			"bank_name":          "BCA Virtual Account",
-		},
-	})
+	return contract.Created(c, "Order created successfully", fiber.Map{
+		"order_number":       orderNumber,
+		"status":             "PENDING_PAYMENT",
+		"customer_name":      req.CustomerName,
+		"delivery_address":   req.DeliveryAddress,
+		"payment_method":     req.PaymentMethod,
+		"subtotal_cents":     subtotal,
+		"delivery_fee_cents": deliveryFee,
+		"total_amount_cents": total,
+		"items_count":        len(req.Items),
+		"created_at":         time.Now().Format(time.RFC3339),
+		"qr_code_url":        fmt.Sprintf("https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=BF-PAY-%s", orderNumber),
+		"virtual_account":    fmt.Sprintf("88012%010d", time.Now().Unix()%1000000000),
+		"bank_name":          "BCA Virtual Account",
+	}, nil)
 }
 
 func (h *CommerceHandler) PayOrder(c fiber.Ctx) error {
@@ -319,7 +300,7 @@ func (h *CommerceHandler) PayOrder(c fiber.Ctx) error {
 	if h.db != nil && h.db.Pool != nil {
 		tx, err := h.db.Pool.Begin(ctx)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to start payment transaction"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to start payment transaction", nil)
 		}
 		defer tx.Rollback(ctx)
 
@@ -333,16 +314,15 @@ func (h *CommerceHandler) PayOrder(c fiber.Ctx) error {
 		`, orderID).Scan(&id, &orderNum, &status, &totalAmount)
 
 		if err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "message": "Order not found"})
+			return contract.SendError(c, fiber.StatusNotFound, constants.ErrCodeNotFound, "Order not found", nil)
 		}
 
 		if status == "PAID" {
-			return c.JSON(fiber.Map{
-				"success":      true,
-				"message":      "Order is already paid",
+			return contract.OK(c, "Order is already paid", fiber.Map{
+				"order_id":     id,
 				"order_number": orderNum,
 				"status":       "PAID",
-			})
+			}, nil)
 		}
 
 		// Update order to PAID
@@ -424,24 +404,20 @@ func (h *CommerceHandler) PayOrder(c fiber.Ctx) error {
 		})
 
 		if err := tx.Commit(ctx); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to commit payment confirmation"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to commit payment confirmation", nil)
 		}
 
-		return c.JSON(fiber.Map{
-			"success":      true,
-			"message":      "Payment confirmed! Order dispatched to Central Warehouse for cold-chain picking.",
+		return contract.OK(c, "Payment confirmed! Order dispatched to Central Warehouse for cold-chain picking.", fiber.Map{
 			"order_id":     id,
 			"order_number": orderNum,
 			"status":       "PAID",
-		})
+		}, nil)
 	}
 
-	return c.JSON(fiber.Map{
-		"success":  true,
-		"message":  "Payment confirmed! Order dispatched to Central Warehouse for FEFO picking.",
+	return contract.OK(c, "Payment confirmed! Order dispatched to Central Warehouse for FEFO picking.", fiber.Map{
 		"order_id": orderID,
 		"status":   "PAID",
-	})
+	}, nil)
 }
 
 func (h *CommerceHandler) GetOrderByNumber(c fiber.Ctx) error {
@@ -509,39 +485,33 @@ func (h *CommerceHandler) GetOrderByNumber(c fiber.Ctx) error {
 				rows.Close()
 			}
 
-			return c.JSON(fiber.Map{
-				"success": true,
-				"data": fiber.Map{
-					"order_id":            id,
-					"order_number":        orderNum,
-					"status":              status,
-					"customer_name":       customerName,
-					"customer_phone":      customerPhone,
-					"customer_email":      customerEmail,
-					"delivery_address":    deliveryAddress,
-					"payment_method":      paymentMethod,
-					"subtotal_cents":      subtotal,
-					"delivery_fee_cents":  deliveryFee,
-					"total_amount_cents":  total,
-					"refund_amount_cents": refundAmount,
-					"refund_reason":       refundReason,
-					"created_at":          createdAt,
-					"paid_at":             paidAt,
-					"refunded_at":         refundedAt,
-					"items":               items,
-					"items_count":         len(items),
-					"qr_code_url":         fmt.Sprintf("https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=BF-PAY-%s", orderNum),
-					"virtual_account":     fmt.Sprintf("88012%010d", time.Now().Unix()%1000000000),
-					"bank_name":           "BCA Virtual Account",
-				},
-			})
+			return contract.OK(c, "Order retrieved successfully", fiber.Map{
+				"order_id":            id,
+				"order_number":        orderNum,
+				"status":              status,
+				"customer_name":       customerName,
+				"customer_phone":      customerPhone,
+				"customer_email":      customerEmail,
+				"delivery_address":    deliveryAddress,
+				"payment_method":      paymentMethod,
+				"subtotal_cents":      subtotal,
+				"delivery_fee_cents":  deliveryFee,
+				"total_amount_cents":  total,
+				"refund_amount_cents": refundAmount,
+				"refund_reason":       refundReason,
+				"created_at":          createdAt,
+				"paid_at":             paidAt,
+				"refunded_at":         refundedAt,
+				"items":               items,
+				"items_count":         len(items),
+				"qr_code_url":         fmt.Sprintf("https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=BF-PAY-%s", orderNum),
+				"virtual_account":     fmt.Sprintf("88012%010d", time.Now().Unix()%1000000000),
+				"bank_name":           "BCA Virtual Account",
+			}, nil)
 		}
 	}
 
-	return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-		"success": false,
-		"message": "Order not found",
-	})
+	return contract.SendError(c, fiber.StatusNotFound, constants.ErrCodeNotFound, "Order not found", nil)
 }
 
 // GetOrders retrieves all e-commerce orders with status filtering and pagination for Studio / Backoffice.
@@ -623,18 +593,18 @@ func (h *CommerceHandler) GetOrders(c fiber.Ctx) error {
 			}
 			rows.Close()
 
-			return c.JSON(fiber.Map{
-				"success": true,
-				"data":    orders,
-				"count":   len(orders),
+			pagination := contract.PaginationFromOffset(offset, limit, len(orders))
+			return contract.OK(c, "Orders retrieved successfully", orders, fiber.Map{
+				"pagination": pagination,
+				"count":      len(orders),
 			})
 		}
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"data":    []fiber.Map{},
-		"count":   0,
+	pagination := contract.PaginationFromOffset(offset, limit, 0)
+	return contract.OK(c, "Orders retrieved successfully", []fiber.Map{}, fiber.Map{
+		"pagination": pagination,
+		"count":      0,
 	})
 }
 
@@ -656,7 +626,7 @@ func (h *CommerceHandler) CancelOrder(c fiber.Ctx) error {
 
 		tx, err := h.db.Pool.Begin(ctx)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to start cancellation transaction"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to start cancellation transaction", nil)
 		}
 		defer tx.Rollback(ctx)
 
@@ -669,23 +639,19 @@ func (h *CommerceHandler) CancelOrder(c fiber.Ctx) error {
 		`, orderID).Scan(&id, &orderNum, &status)
 
 		if err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "message": "Order not found"})
+			return contract.SendError(c, fiber.StatusNotFound, constants.ErrCodeNotFound, "Order not found", nil)
 		}
 
 		if status == "CANCELLED" {
-			return c.JSON(fiber.Map{
-				"success":      true,
-				"message":      "Order is already cancelled",
+			return contract.OK(c, "Order is already cancelled", fiber.Map{
+				"order_id":     id,
 				"order_number": orderNum,
 				"status":       "CANCELLED",
-			})
+			}, nil)
 		}
 
 		if status != "PENDING_PAYMENT" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"success": false,
-				"message": fmt.Sprintf("Pesanan dengan status '%s' tidak dapat dibatalkan langsung. Gunakan alur Refund untuk pesanan yang sudah dibayar.", status),
-			})
+			return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeBadRequest, fmt.Sprintf("Pesanan dengan status '%s' tidak dapat dibatalkan langsung. Gunakan alur Refund untuk pesanan yang sudah dibayar.", status), nil)
 		}
 
 		// 1. Release active reservations and restore reserved balances
@@ -732,7 +698,7 @@ func (h *CommerceHandler) CancelOrder(c fiber.Ctx) error {
 			WHERE id::text = $2
 		`, req.Reason, id)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to update order status"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to update order status", nil)
 		}
 
 		// 3. Record outbox event
@@ -744,23 +710,20 @@ func (h *CommerceHandler) CancelOrder(c fiber.Ctx) error {
 		})
 
 		if err := tx.Commit(ctx); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to commit order cancellation"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to commit order cancellation", nil)
 		}
 
-		return c.JSON(fiber.Map{
-			"success":      true,
-			"message":      "Order berhasil dibatalkan dan alokasi reservasi stok telah dibebaskan.",
+		return contract.OK(c, "Order berhasil dibatalkan dan alokasi reservasi stok telah dibebaskan.", fiber.Map{
 			"order_id":     id,
 			"order_number": orderNum,
 			"status":       "CANCELLED",
-		})
+		}, nil)
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"message": "Order cancelled (mock mode)",
-		"status":  "CANCELLED",
-	})
+	return contract.OK(c, "Order cancelled (mock mode)", fiber.Map{
+		"order_id": orderID,
+		"status":   "CANCELLED",
+	}, nil)
 }
 
 // RefundOrder handles refund for paid orders, allowing flexible choice between restocking or spoilage write-off.
@@ -782,7 +745,7 @@ func (h *CommerceHandler) RefundOrder(c fiber.Ctx) error {
 
 		tx, err := h.db.Pool.Begin(ctx)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to start refund transaction"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to start refund transaction", nil)
 		}
 		defer tx.Rollback(ctx)
 
@@ -796,30 +759,23 @@ func (h *CommerceHandler) RefundOrder(c fiber.Ctx) error {
 		`, orderID).Scan(&id, &orderNum, &status, &totalAmount)
 
 		if err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "message": "Order not found"})
+			return contract.SendError(c, fiber.StatusNotFound, constants.ErrCodeNotFound, "Order not found", nil)
 		}
 
 		if status == "REFUNDED" {
-			return c.JSON(fiber.Map{
-				"success":      true,
-				"message":      "Order is already refunded",
+			return contract.OK(c, "Order is already refunded", fiber.Map{
+				"order_id":     id,
 				"order_number": orderNum,
 				"status":       "REFUNDED",
-			})
+			}, nil)
 		}
 
 		if status == "PENDING_PAYMENT" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"success": false,
-				"message": "Pesanan belum dibayar. Gunakan /cancel untuk membatalkan pesanan yang belum dibayar.",
-			})
+			return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeBadRequest, "Pesanan belum dibayar. Gunakan /cancel untuk membatalkan pesanan yang belum dibayar.", nil)
 		}
 
 		if status == "CANCELLED" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"success": false,
-				"message": "Pesanan sudah dibatalkan sebelumnya sebelum pembayaran.",
-			})
+			return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeBadRequest, "Pesanan sudah dibatalkan sebelumnya sebelum pembayaran.", nil)
 		}
 
 		// Retrieve Central Cold Storage Warehouse ID
@@ -932,7 +888,7 @@ func (h *CommerceHandler) RefundOrder(c fiber.Ctx) error {
 		`, req.Reason, id)
 		if err != nil {
 			log.Printf("[RefundOrder] Error updating order status: %v", err)
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": fmt.Sprintf("Failed to update order to refunded: %v", err)})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, fmt.Sprintf("Failed to update order to refunded: %v", err), nil)
 		}
 
 		// Record outbox event
@@ -947,25 +903,22 @@ func (h *CommerceHandler) RefundOrder(c fiber.Ctx) error {
 
 		if err := tx.Commit(ctx); err != nil {
 			log.Printf("[RefundOrder] Error committing tx: %v", err)
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": fmt.Sprintf("Failed to commit refund transaction: %v", err)})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, fmt.Sprintf("Failed to commit refund transaction: %v", err), nil)
 		}
 
-		return c.JSON(fiber.Map{
-			"success":             true,
-			"message":             "Pesanan berhasil di-refund. Dana dikembalikan dan audit stok telah dicatat.",
+		return contract.OK(c, "Pesanan berhasil di-refund. Dana dikembalikan dan audit stok telah dicatat.", fiber.Map{
 			"order_id":            id,
 			"order_number":        orderNum,
 			"status":              "REFUNDED",
 			"refund_amount_cents": totalAmount,
 			"restocked":           req.Restock,
-		})
+		}, nil)
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"message": "Order refunded (mock mode)",
-		"status":  "REFUNDED",
-	})
+	return contract.OK(c, "Order refunded (mock mode)", fiber.Map{
+		"order_id": orderID,
+		"status":   "REFUNDED",
+	}, nil)
 }
 
 // UpdateFulfillment handles fulfillment stages: PACKING -> IN_TRANSIT -> DELIVERED.
@@ -977,14 +930,11 @@ func (h *CommerceHandler) UpdateFulfillment(c fiber.Ctx) error {
 	}
 	var req FulfillmentReq
 	if err := c.Bind().Body(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"success": false, "message": "Format request tidak valid"})
+		return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeBadRequest, "Format request tidak valid", nil)
 	}
 
 	if req.Status != "PACKING" && req.Status != "IN_TRANSIT" && req.Status != "DELIVERED" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"message": "Status fulfillment tidak valid. Pilihan: PACKING, IN_TRANSIT, DELIVERED",
-		})
+		return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeValidation, "Status fulfillment tidak valid. Pilihan: PACKING, IN_TRANSIT, DELIVERED", nil)
 	}
 
 	if h.db != nil && h.db.Pool != nil {
@@ -993,7 +943,7 @@ func (h *CommerceHandler) UpdateFulfillment(c fiber.Ctx) error {
 
 		tx, err := h.db.Pool.Begin(ctx)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to begin fulfillment update"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to begin fulfillment update", nil)
 		}
 		defer tx.Rollback(ctx)
 
@@ -1006,14 +956,11 @@ func (h *CommerceHandler) UpdateFulfillment(c fiber.Ctx) error {
 		`, orderID).Scan(&id, &orderNum, &currentStatus)
 
 		if err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "message": "Order not found"})
+			return contract.SendError(c, fiber.StatusNotFound, constants.ErrCodeNotFound, "Order not found", nil)
 		}
 
 		if currentStatus == "CANCELLED" || currentStatus == "REFUNDED" || currentStatus == "PENDING_PAYMENT" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"success": false,
-				"message": fmt.Sprintf("Pesanan dengan status '%s' tidak dapat diproses ke tahap pengiriman.", currentStatus),
-			})
+			return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeBadRequest, fmt.Sprintf("Pesanan dengan status '%s' tidak dapat diproses ke tahap pengiriman.", currentStatus), nil)
 		}
 
 		_, err = tx.Exec(ctx, `
@@ -1022,7 +969,7 @@ func (h *CommerceHandler) UpdateFulfillment(c fiber.Ctx) error {
 			WHERE id::text = $2
 		`, req.Status, id)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to update fulfillment status"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to update fulfillment status", nil)
 		}
 
 		_ = h.outbox.RecordEvent(ctx, "order.fulfillment_updated", "order", orderNum, map[string]interface{}{
@@ -1034,21 +981,18 @@ func (h *CommerceHandler) UpdateFulfillment(c fiber.Ctx) error {
 		})
 
 		if err := tx.Commit(ctx); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to commit fulfillment status"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to commit fulfillment status", nil)
 		}
 
-		return c.JSON(fiber.Map{
-			"success":      true,
-			"message":      fmt.Sprintf("Status pesanan berhasil diperbarui menjadi '%s'.", req.Status),
+		return contract.OK(c, fmt.Sprintf("Status pesanan berhasil diperbarui menjadi '%s'.", req.Status), fiber.Map{
 			"order_id":     id,
 			"order_number": orderNum,
 			"status":       req.Status,
-		})
+		}, nil)
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"status":  req.Status,
-		"message": "Fulfillment status updated (mock mode)",
-	})
+	return contract.OK(c, "Fulfillment status updated (mock mode)", fiber.Map{
+		"order_id": orderID,
+		"status":   req.Status,
+	}, nil)
 }
