@@ -19,7 +19,7 @@ Aplikasi kasir gerai fisik toko buah berbasis **Vite**, **React 19**, **TypeScri
 ## 🏃 Menjalankan Aplikasi
 
 ```bash
-cd apps/pos
+cd applications/pos
 npm install
 npm run dev
 ```
