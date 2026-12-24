@@ -3,7 +3,7 @@
 # ========================================================
 Write-Host "🍓 Menjalankan Setup Database, Migrasi & Seeder JSON (Port 1000)..." -ForegroundColor Green
 
-$coreDir = if (Test-Path "$PSScriptRoot/apps/core") { "$PSScriptRoot/apps/core" } else { "$PSScriptRoot/core" }
+$coreDir = if (Test-Path "$PSScriptRoot/applications/core") { "$PSScriptRoot/applications/core" } else { "$PSScriptRoot/core" }
 Push-Location $coreDir
 try {
     if (-not $env:DATABASE_URL) {

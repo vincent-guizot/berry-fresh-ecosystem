@@ -3,8 +3,8 @@ echo ========================================================
 echo   Berry Fresh - Automated Local Database Setup & Seed
 echo ========================================================
 echo.
-if exist apps\core (
-    cd apps\core
+if exist applications\core (
+    cd applications\core
 ) else (
     cd core
 )
