@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"berryfresh/core/internal/common/contract"
+	"berryfresh/core/internal/constants"
 	"berryfresh/core/internal/database"
 
 	"github.com/gofiber/fiber/v3"
@@ -249,13 +251,11 @@ func (h *CatalogHandler) GetProducts(c fiber.Ctx) error {
 			}
 
 			if len(products) > 0 {
-				return c.JSON(fiber.Map{
-					"success": true,
-					"count":   len(products),
-					"total":   totalCount,
-					"limit":   limit,
-					"offset":  offset,
-					"data":    products,
+				pagination := contract.PaginationFromOffset(offset, limit, totalCount)
+				return contract.OK(c, "Products retrieved successfully", products, fiber.Map{
+					"pagination": pagination,
+					"count":      len(products),
+					"offset":     offset,
 				})
 			}
 		}
@@ -274,13 +274,11 @@ func (h *CatalogHandler) GetProducts(c fiber.Ctx) error {
 		filtered = append(filtered, p)
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"count":   len(filtered),
-		"total":   len(filtered),
-		"limit":   limit,
-		"offset":  offset,
-		"data":    filtered,
+	pagination := contract.PaginationFromOffset(offset, limit, len(filtered))
+	return contract.OK(c, "Products retrieved successfully", filtered, fiber.Map{
+		"pagination": pagination,
+		"count":      len(filtered),
+		"offset":     offset,
 	})
 }
 
@@ -319,20 +317,17 @@ func (h *CatalogHandler) GetProductByID(c fiber.Ctx) error {
 		if err == nil {
 			p.ShelfLifeDays = shelfLife
 			p.StorageTempC = temp
-			return c.JSON(fiber.Map{"success": true, "data": p})
+			return contract.OK(c, "Product retrieved successfully", p, nil)
 		}
 	}
 
 	for _, p := range fallbackProducts {
 		if p.ID == id || p.SKU == id || p.Barcode == id {
-			return c.JSON(fiber.Map{"success": true, "data": p})
+			return contract.OK(c, "Product retrieved successfully", p, nil)
 		}
 	}
 
-	return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-		"success": false,
-		"message": "Product not found",
-	})
+	return contract.SendError(c, fiber.StatusNotFound, constants.ErrCodeNotFound, "Product not found", nil)
 }
 
 func (h *CatalogHandler) GetPLUQuickKeys(c fiber.Ctx) error {
@@ -369,10 +364,14 @@ func (h *CatalogHandler) GetPLUQuickKeys(c fiber.Ctx) error {
 				}
 			}
 			if len(pluList) > 0 {
-				return c.JSON(fiber.Map{"success": true, "count": len(pluList), "data": pluList})
+				return contract.OK(c, "PLU quick keys retrieved successfully", pluList, fiber.Map{
+					"count": len(pluList),
+				})
 			}
 		}
 	}
 
-	return c.JSON(fiber.Map{"success": true, "count": len(fallbackProducts), "data": fallbackProducts})
+	return contract.OK(c, "PLU quick keys retrieved successfully", fallbackProducts, fiber.Map{
+		"count": len(fallbackProducts),
+	})
 }
