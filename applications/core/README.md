@@ -32,17 +32,17 @@ Core API mengelola 16 skema domain dalam satu sistem modular monolith:
 
 ## ⚡ Setup Database, Migrasi & Seeder JSON
 
-Kami menyediakan script terpadu yang otomatis memeriksa keberadaan database `berryfresh_db` pada PostgreSQL lokal (Port 1000), menjalankan seluruh migrasi skema `000001` - `000009`, serta mengimpor data awal dari file JSON di `apps/core/seeds/`:
+Kami menyediakan script terpadu yang otomatis memeriksa keberadaan database `berryfresh_db` pada PostgreSQL lokal (Port 1000), menjalankan seluruh migrasi skema `000001` - `000009`, serta mengimpor data awal dari file JSON di `applications/core/seeds/`:
 
 ```bash
 # Jalankan seeder otomatis dari direktori Core
-cd apps/core
+cd applications/core
 go run ./cmd/seed/main.go
 ```
 
-Atau cukup klik dua kali file `setup-db.bat` di root direktori (atau di folder `panduan-instalasi/`).
+Atau cukup klik dua kali file `setup-db.bat` di root direktori.
 
-### Daftar File Seeder JSON (`apps/core/seeds/`):
+### Daftar File Seeder JSON (`applications/core/seeds/`):
 | File JSON | Target Tabel Database | Keterangan |
 |---|---|---|
 | `01_organizations.json` | `governance.organizations` | Profil holding perusahaan |
@@ -70,7 +70,7 @@ Atau cukup klik dua kali file `setup-db.bat` di root direktori (atau di folder `
 
 ### 1. Menjalankan Core API (Port 8080)
 ```bash
-cd apps/core
+cd applications/core
 go run ./cmd/api
 ```
 Server akan aktif di `http://localhost:8080`.
@@ -78,7 +78,7 @@ Endpoint cek kesehatan: `http://localhost:8080/health`.
 
 ### 2. Menjalankan Transactional Outbox Worker
 ```bash
-cd apps/core
+cd applications/core
 go run ./cmd/worker
 ```
 Worker akan mem-polling tabel `audit.outbox_events` setiap 3 detik dan menerbitkan event ke RabbitMQ.
@@ -87,7 +87,7 @@ Worker akan mem-polling tabel `audit.outbox_events` setiap 3 detik dan menerbitk
 
 ## 🧪 Menjalankan Automated Test
 ```bash
-cd apps/core
+cd applications/core
 # Menjalankan seluruh pengujian unit, integrasi, dan E2E contract terhadap PostgreSQL Port 1000
 go test -v ./...
 ```
