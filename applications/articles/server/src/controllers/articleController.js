@@ -1,6 +1,8 @@
 const Article = require('../models/Article');
 const { articlesData } = require('../data/seedData');
 const { getDbStatus } = require('../config/db');
+const { ERROR_CODES } = require('../constants');
+const { buildPagination, sendSuccess, sendError } = require('../common/contract');
 
 let memoryArticles = [...articlesData];
 
@@ -29,31 +31,37 @@ exports.getArticles = async (req, res) => {
 
       const articles = await Article.find(query).sort({ createdAt: -1 });
       if (articles.length > 0) {
-        return res.json({ success: true, count: articles.length, data: articles });
+        return sendSuccess(req, res, 200, 'Articles retrieved successfully', articles, {
+          pagination: buildPagination(1, Math.max(articles.length, 20), articles.length),
+          count: articles.length,
+        });
       }
     }
 
     // In-memory fallback
     let filtered = [...memoryArticles];
     if (category && category !== 'All') {
-      filtered = filtered.filter(a => a.category.toLowerCase().includes(category.toLowerCase()));
+      filtered = filtered.filter((a) => a.category.toLowerCase().includes(category.toLowerCase()));
     }
     if (fruitType && fruitType !== 'All') {
-      filtered = filtered.filter(a => a.fruitType.toLowerCase() === fruitType.toLowerCase());
+      filtered = filtered.filter((a) => a.fruitType.toLowerCase() === fruitType.toLowerCase());
     }
     if (tag) {
-      filtered = filtered.filter(a => a.tags && a.tags.includes(tag));
+      filtered = filtered.filter((a) => a.tags && a.tags.includes(tag));
     }
     if (search) {
       const s = search.toLowerCase();
       filtered = filtered.filter(
-        a => a.title.toLowerCase().includes(s) || a.excerpt.toLowerCase().includes(s) || a.content.toLowerCase().includes(s)
+        (a) => a.title.toLowerCase().includes(s) || a.excerpt.toLowerCase().includes(s) || a.content.toLowerCase().includes(s)
       );
     }
 
-    return res.json({ success: true, count: filtered.length, data: filtered });
+    return sendSuccess(req, res, 200, 'Articles retrieved successfully', filtered, {
+      pagination: buildPagination(1, Math.max(filtered.length, 20), filtered.length),
+      count: filtered.length,
+    });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message, data: memoryArticles });
+    return sendError(req, res, 500, ERROR_CODES.INTERNAL_ERROR, error.message);
   }
 };
 
@@ -68,18 +76,18 @@ exports.getArticleBySlug = async (req, res) => {
         { new: true }
       );
       if (article) {
-        return res.json({ success: true, data: article });
+        return sendSuccess(req, res, 200, 'Article retrieved successfully', article);
       }
     }
 
-    const article = memoryArticles.find(a => a.slug === slug || a.id === slug);
+    const article = memoryArticles.find((a) => a.slug === slug || a.id === slug);
     if (!article) {
-      return res.status(404).json({ success: false, message: 'Article not found' });
+      return sendError(req, res, 404, ERROR_CODES.NOT_FOUND, 'Article not found');
     }
     article.views = (article.views || 0) + 1;
-    return res.json({ success: true, data: article });
+    return sendSuccess(req, res, 200, 'Article retrieved successfully', article);
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendError(req, res, 500, ERROR_CODES.INTERNAL_ERROR, error.message);
   }
 };
 
@@ -87,11 +95,11 @@ exports.createArticle = async (req, res) => {
   try {
     const { title, excerpt, content, coverImage, category, fruitType, tags, readTimeMinutes, author } = req.body;
     if (!title || !content) {
-      return res.status(400).json({ success: false, message: 'Title and content are required' });
+      return sendError(req, res, 400, ERROR_CODES.VALIDATION_ERROR, 'Title and content are required');
     }
 
     if (process.env.NODE_ENV === 'production' && !getDbStatus()) {
-      return res.status(503).json({ success: false, message: 'Database service unavailable in production mode' });
+      return sendError(req, res, 503, ERROR_CODES.SERVICE_UNAVAILABLE, 'Database service unavailable in production mode');
     }
 
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
@@ -119,14 +127,14 @@ exports.createArticle = async (req, res) => {
 
     if (getDbStatus()) {
       const saved = await Article.create(newArticleData);
-      return res.status(201).json({ success: true, data: saved });
+      return sendSuccess(req, res, 201, 'Article created successfully', saved);
     }
 
     newArticleData.id = Date.now().toString();
     memoryArticles.unshift(newArticleData);
-    return res.status(201).json({ success: true, data: newArticleData });
+    return sendSuccess(req, res, 201, 'Article created successfully', newArticleData);
   } catch (error) {
-    res.status(400).json({ success: false, message: error.message });
+    return sendError(req, res, 400, ERROR_CODES.BAD_REQUEST, error.message);
   }
 };
 
@@ -141,16 +149,16 @@ exports.likeArticle = async (req, res) => {
         { new: true }
       );
       if (updated) {
-        return res.json({ success: true, likes: updated.likes });
+        return sendSuccess(req, res, 200, 'Article liked successfully', { likes: updated.likes });
       }
     }
 
-    const article = memoryArticles.find(a => a.slug === slug || a.id === slug);
-    if (!article) return res.status(404).json({ success: false, message: 'Article not found' });
+    const article = memoryArticles.find((a) => a.slug === slug || a.id === slug);
+    if (!article) return sendError(req, res, 404, ERROR_CODES.NOT_FOUND, 'Article not found');
     article.likes = (article.likes || 0) + 1;
-    return res.json({ success: true, likes: article.likes });
+    return sendSuccess(req, res, 200, 'Article liked successfully', { likes: article.likes });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendError(req, res, 500, ERROR_CODES.INTERNAL_ERROR, error.message);
   }
 };
 
@@ -159,7 +167,7 @@ exports.addComment = async (req, res) => {
     const { slug } = req.params;
     const { authorName, content } = req.body;
     if (!authorName || !content) {
-      return res.status(400).json({ success: false, message: 'Author name and comment content are required' });
+      return sendError(req, res, 400, ERROR_CODES.VALIDATION_ERROR, 'Author name and comment content are required');
     }
 
     const newComment = {
@@ -175,17 +183,17 @@ exports.addComment = async (req, res) => {
         { new: true }
       );
       if (updated) {
-        return res.status(201).json({ success: true, data: updated.comments });
+        return sendSuccess(req, res, 201, 'Comment added successfully', updated.comments);
       }
     }
 
-    const article = memoryArticles.find(a => a.slug === slug || a.id === slug);
-    if (!article) return res.status(404).json({ success: false, message: 'Article not found' });
+    const article = memoryArticles.find((a) => a.slug === slug || a.id === slug);
+    if (!article) return sendError(req, res, 404, ERROR_CODES.NOT_FOUND, 'Article not found');
     article.comments = article.comments || [];
     newComment._id = Date.now().toString();
     article.comments.push(newComment);
-    return res.status(201).json({ success: true, data: article.comments });
+    return sendSuccess(req, res, 201, 'Comment added successfully', article.comments);
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendError(req, res, 500, ERROR_CODES.INTERNAL_ERROR, error.message);
   }
 };
