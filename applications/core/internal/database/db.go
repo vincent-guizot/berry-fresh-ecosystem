@@ -36,7 +36,7 @@ func Connect(ctx context.Context, databaseURL string) (*Database, error) {
 		return &Database{Pool: nil}, nil
 	}
 
-	log.Println("[Database] Successfully connected to PostgreSQL (Neon)")
+	log.Println("[Database] Successfully connected to PostgreSQL")
 
 	// Run pending migrations automatically
 	if err := RunMigrations(ctx, pool); err != nil {
