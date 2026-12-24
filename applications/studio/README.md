@@ -19,7 +19,7 @@ Dashboard operasional back-office berbasis **Vite**, **React 19**, **TypeScript*
 ## 🏃 Menjalankan Aplikasi
 
 ```bash
-cd apps/studio
+cd applications/studio
 npm install
 npm run dev
 ```
