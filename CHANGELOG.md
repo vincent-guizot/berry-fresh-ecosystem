@@ -140,9 +140,9 @@ Transformasi repositori Berry Fresh dari prototipe terisolasi dengan data statis
 
 #### 3. Dokumentasi & Blueprint Arsitektur
 * **[README.md](README.md):** Status badges teknologi, tabel 18 file seeder JSON, panduan setup 1-klik, matriks port service, dan troubleshooting.
-* **[PANDUAN_INSTALASI_NON_IT.md](PANDUAN_INSTALASI_NON_IT.md):** Panduan langkah demi langkah bahasa Indonesia ramah pemula non-IT.
-* **[DIAGRAMS_AND_FLOWS.md](docs/architecture/DIAGRAMS_AND_FLOWS.md):** Diagram alur Mermaid untuk Checkout E-Commerce FEFO dan POS Offline Synchronization.
-* **[berryfresh_erd.dbml](docs/database/berryfresh_erd.dbml):** Skrip DBML lengkap 16 skema, 27 tabel, 11 enum, dan visual table group untuk [dbdiagram.io](https://dbdiagram.io).
+* **[PANDUAN_INSTALASI_NON_IT.md](documentations/guides/PANDUAN_INSTALASI_NON_IT.md):** Panduan langkah demi langkah bahasa Indonesia ramah pemula non-IT.
+* **[DIAGRAMS_AND_FLOWS.md](documentations/architecture/DIAGRAMS_AND_FLOWS.md):** Diagram alur Mermaid untuk Checkout E-Commerce FEFO dan POS Offline Synchronization.
+* **[berryfresh_erd.dbml](documentations/database/berryfresh_erd.dbml):** Skrip DBML lengkap 16 skema, 27 tabel, 11 enum, dan visual table group untuk [dbdiagram.io](https://dbdiagram.io).
 
 ---
 

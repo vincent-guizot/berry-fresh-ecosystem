@@ -9,7 +9,7 @@
 [![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3.13-FF6600?style=flat&logo=rabbitmq)](https://www.rabbitmq.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![Docker](https://img.shields.io/badge/Docker_Compose-11_Services-2496ED?style=flat&logo=docker)](https://www.docker.com/)
-[![Automated Tests](https://img.shields.io/badge/E2E_&_Unit_Tests-100%25_Passing-brightgreen?style=flat)](apps/core/internal/e2e/e2e_test.go)
+[![Automated Tests](https://img.shields.io/badge/E2E_&_Unit_Tests-100%25_Passing-brightgreen?style=flat)](applications/core/internal/e2e/e2e_test.go)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **Berry Good Business. Freshness Connected.**  
@@ -22,11 +22,11 @@ An integrated digital ecosystem connecting the entire agricultural and fruit dis
 
 ## 🏛 Ecosystem Architecture Overview
 
-Repositori Berry Fresh distrukturisasi rapi ke dalam **3 folder utama**:
+Repositori Berry Fresh distrukturisasi rapi ke dalam **2 folder utama** (`applications/` dan `documentations/`):
 
 ```
 berry-fresh-ecosystem/
-├── apps/                         # 📱 SELURUH APLIKASI EKOSISTEM (BACK-END & FRONT-END)
+├── applications/                         # 📱 SELURUH APLIKASI EKOSISTEM (BACK-END & FRONT-END)
 │   ├── core/                     # Central Modular Monolith (Go 1.24 + PostgreSQL Port 1000 + Outbox Worker)
 │   ├── shop/                     # Customer E-Commerce (Next.js 15 + React 19 + Tailwind CSS)
 │   ├── studio/                   # Enterprise Operations & CMS Dashboard (Vite + React 19 + Tailwind CSS)
@@ -34,25 +34,25 @@ berry-fresh-ecosystem/
 │   └── articles/                 # Agricultural Knowledge Portal (Express + MongoDB + React MUI v6)
 │       ├── server/               # REST API dengan Express & Mongoose
 │       └── ui/                   # React 18 / Material UI v6 Interface
-├── docs/                         # 📑 DOKUMENTASI ARSITEKTUR & BASIS DATA
+├── documentations/               # 📑 DOKUMENTASI & PANDUAN TERKELOMPOK
+│   ├── README.md                 # Indeks Dokumentasi Ekosistem
 │   ├── architecture/             # Diagram Alur Checkout, Arsitektur Sistem, dan Sinkronisasi Offline POS
-│   └── database/                 # Schema DB, ERD Diagram, dan Catatan Query
-├── panduan-instalasi/            # 📚 PANDUAN LENGKAP BAHASA INDONESIA
+│   ├── database/                 # Schema DB, ERD Diagram, dan Catatan Query
+│   └── guides/                   # Panduan Instalasi Bahasa Indonesia (Non-IT, Back-End, Front-End)
+├── documentations/guides/            # 📚 PANDUAN LENGKAP BAHASA INDONESIA
 │   ├── README.md                 # Katalog Panduan Instalasi
 │   ├── PANDUAN_INSTALASI_NON_IT.md # Panduan Langkah-demi-Langkah untuk Pemula / Non-IT
 │   ├── PANDUAN_BACKEND.md        # Panduan Teknis Go 1.24, PostgreSQL Port 1000, 9 Migrasi & 18 Seeder
 │   ├── PANDUAN_FRONTEND.md       # Panduan Menjalankan 4 Aplikasi Antarmuka Pengguna
-│   ├── setup-db.bat              # Skrip Otomatisasi Database 1-Klik (Windows CMD)
-│   └── setup-db.ps1              # Skrip Otomatisasi Database (PowerShell)
 ├── setup-db.bat                  # Pintasan Skrip Database di Root
 ├── setup-db.ps1                  # Pintasan Skrip Database di Root
 └── docker-compose.yml            # Multi-container orchestration untuk seluruh 11 services
 ```
 
 ### 📚 Dokumentasi & Panduan Khusus
-- **👤 Untuk Pengguna Pemula / Non-IT:** Baca panduan langkah demi langkah di [`panduan-instalasi/PANDUAN_INSTALASI_NON_IT.md`](panduan-instalasi/PANDUAN_INSTALASI_NON_IT.md).
-- **⚙️ Panduan Back-End & Database:** Baca arsitektur & panduan teknis di [`panduan-instalasi/PANDUAN_BACKEND.md`](panduan-instalasi/PANDUAN_BACKEND.md) dan [`apps/core/README.md`](apps/core/README.md).
-- **🎨 Panduan Front-End:** Baca panduan aplikasi Shop, Studio, dan POS di [`panduan-instalasi/PANDUAN_FRONTEND.md`](panduan-instalasi/PANDUAN_FRONTEND.md).
+- **👤 Untuk Pengguna Pemula / Non-IT:** Baca panduan langkah demi langkah di [`documentations/guides/PANDUAN_INSTALASI_NON_IT.md`](documentations/guides/PANDUAN_INSTALASI_NON_IT.md).
+- **⚙️ Panduan Back-End & Database:** Baca arsitektur & panduan teknis di [`documentations/guides/PANDUAN_BACKEND.md`](documentations/guides/PANDUAN_BACKEND.md) dan [`applications/core/README.md`](applications/core/README.md).
+- **🎨 Panduan Front-End:** Baca panduan aplikasi Shop, Studio, dan POS di [`documentations/guides/PANDUAN_FRONTEND.md`](documentations/guides/PANDUAN_FRONTEND.md).
 - **🌱 Setup Database & Seeder Otomatis (Port 1000):** Cukup jalankan [`setup-db.bat`](setup-db.bat) atau script [`setup-db.ps1`](setup-db.ps1).
 
 ---
@@ -61,13 +61,13 @@ berry-fresh-ecosystem/
 
 | Component | Directory | Technology | Default Port | Description |
 |---|---|---|---|---|
-| **Core API** | `apps/core/` | Go 1.24, Fiber v3, pgx v5 | `http://localhost:8080` | Modular Monolith API with 16 domain schemas & JWT RBAC |
-| **Core Worker** | `apps/core/` | Go 1.24, RabbitMQ (`amqp091-go`) | Background | Transactional Outbox Worker polling pending events |
-| **Shop** | `apps/shop/` | Next.js 15, React 19, TypeScript | `http://localhost:3000` | Customer storefront with server-side pricing & FEFO checkout |
-| **Studio** | `apps/studio/` | Vite, React 19, Tailwind CSS | `http://localhost:3001` | Executive operations overview, FEFO clock, balances & shrinkage write-off |
-| **POS** | `apps/pos/` | Vite, React 19, Tailwind CSS | `http://localhost:3002` | Retail cashier with catch-weight scales, shift audits & offline sync |
-| **Articles UI**| `apps/articles/ui/` | Vite, React, Material UI v6 | `http://localhost:5173` | Cold-chain science reader, publishing, comments & likes |
-| **Articles API**| `apps/articles/server/`| Node.js 24+, Express 4.21, Mongoose | `http://localhost:5000` | Knowledge Hub REST API with MongoDB storage |
+| **Core API** | `applications/core/` | Go 1.24, Fiber v3, pgx v5 | `http://localhost:8080` | Modular Monolith API with 16 domain schemas & JWT RBAC |
+| **Core Worker** | `applications/core/` | Go 1.24, RabbitMQ (`amqp091-go`) | Background | Transactional Outbox Worker polling pending events |
+| **Shop** | `applications/shop/` | Next.js 15, React 19, TypeScript | `http://localhost:3000` | Customer storefront with server-side pricing & FEFO checkout |
+| **Studio** | `applications/studio/` | Vite, React 19, Tailwind CSS | `http://localhost:3001` | Executive operations overview, FEFO clock, balances & shrinkage write-off |
+| **POS** | `applications/pos/` | Vite, React 19, Tailwind CSS | `http://localhost:3002` | Retail cashier with catch-weight scales, shift audits & offline sync |
+| **Articles UI**| `applications/articles/ui/` | Vite, React, Material UI v6 | `http://localhost:5173` | Cold-chain science reader, publishing, comments & likes |
+| **Articles API**| `applications/articles/server/`| Node.js 24+, Express 4.21, Mongoose | `http://localhost:5000` | Knowledge Hub REST API with MongoDB storage |
 | **PostgreSQL** | Host / Dedicated | PostgreSQL 16/17 | `localhost:1000` | Basis data utama (`berryfresh_db`) pada **Port 1000** |
 | **RabbitMQ** | Docker / Host | RabbitMQ 3.13 Management | `5672` / `15672` | Message broker with transactional outbox event routing |
 | **MongoDB** | Docker / Host | MongoDB 7.0 | `localhost:27017` | Document store for Articles Knowledge Hub |
@@ -124,10 +124,10 @@ setup-db.bat
 .\setup-db.ps1
 
 # Atau via Go CLI langsung:
-cd apps/core && go run ./cmd/seed/main.go
+cd applications/core && go run ./cmd/seed/main.go
 ```
 
-Script ini otomatis memigrasikan 16 skema domain (migrasi `000001` hingga `000009`), mengonfigurasi constraint lifecycle order & refund, serta mengimpor **18 data seeder JSON** dari folder [`apps/core/internal/database/seeds/data/`](apps/core/internal/database/seeds/data/):
+Script ini otomatis memigrasikan 16 skema domain (migrasi `000001` hingga `000009`), mengonfigurasi constraint lifecycle order & refund, serta mengimpor **18 data seeder JSON** dari folder [`applications/core/seeds/`](applications/core/seeds/):
 
 | No | File Seeder JSON | Target Tabel Domain | Keterangan Data Awal |
 |---|---|---|---|
@@ -159,13 +159,13 @@ Akun pengguna yang otomatis aktif setelah seeding:
 
 #### 3. Start Core API Backend
 ```bash
-cd apps/core
+cd applications/core
 go run ./cmd/api
 ```
 
 #### 4. Start Core Outbox Worker (Optional)
 ```bash
-cd apps/core
+cd applications/core
 go run ./cmd/worker
 ```
 
@@ -174,26 +174,26 @@ Open separate terminals for each service:
 
 ```bash
 # Terminal 1: Berry Fresh Shop
-cd apps/shop
+cd applications/shop
 npm install
 npm run dev
 # Running on http://localhost:3000
 
 # Terminal 2: Berry Fresh Studio
-cd apps/studio
+cd applications/studio
 npm install
 npm run dev
 # Running on http://localhost:3001
 
 # Terminal 3: Berry Fresh POS
-cd apps/pos
+cd applications/pos
 npm install
 npm run dev
 # Running on http://localhost:3002
 
 # Terminal 4: Articles Backend & Frontend
-cd apps/articles/server && npm install && npm run dev
-cd apps/articles/ui && npm install && npm run dev
+cd applications/articles/server && npm install && npm run dev
+cd applications/articles/ui && npm install && npm run dev
 ```
 
 ---
@@ -223,7 +223,7 @@ VITE_CORE_API_URL=http://localhost:8080
 VITE_ARTICLES_API_URL=http://localhost:5000
 ```
 
-### Core API (`apps/core/.env`)
+### Core API (`applications/core/.env`)
 ```env
 APP_NAME=Berry Fresh Core
 APP_ENV=development
@@ -313,12 +313,12 @@ Run the comprehensive automated test suites:
 
 ```bash
 # Run all Go tests in Core (Unit, Integration, and Contract E2E)
-cd apps/core
+cd applications/core
 go test -v ./...
 ```
 
 ### Test Suites Included:
-- **E2E Integration Journey (`apps/core/internal/e2e/e2e_test.go`):**
+- **E2E Integration Journey (`applications/core/internal/e2e/e2e_test.go`):**
   - `TestE2EHealthCheck`: Validates `/health` system diagnostics.
   - `TestE2EIdentityAndRBAC`: Validates login, JWT issuance, `/me` profile claims, and unauthorized rejection.
   - `TestE2ECatalogContract`: Validates catalog filtering and POS PLU quick-keys.
@@ -327,11 +327,11 @@ go test -v ./...
   - `TestE2EPOSRetailJourneyAndIdempotency`: Validates POS sale checkout, catch-weight calculations, and offline retry idempotency without duplicate stock deduction.
   - `TestE2EInventoryBatchesAndStudioOverview`: Validates FEFO batch sorting, shrinkage write-off with row locking, and Studio live telemetry overview.
 - **Unit Tests:**
-  - `apps/core/internal/modules/inventory/inventory_test.go`: FEFO sorting, stock reservation math, and reason code validation.
-  - `apps/core/internal/modules/retail/retail_test.go`: Catch-weight scale gram-to-cent formula and cash drawer discrepancy reconciliation.
-  - `apps/core/internal/modules/commerce/commerce_test.go`: Server-side subtotal/delivery calculation, payment transition state machine, restock vs spoilage write-off policy, and reservation sweeper timeout detection.
-  - `apps/core/internal/middleware/auth_test.go`: JWT claims issuance, token verification, and RBAC matrix.
-  - `apps/core/internal/database/integration_test.go`: PostgreSQL connection pool and ACID transaction rollback on Port 1000.
+  - `applications/core/internal/modules/inventory/inventory_test.go`: FEFO sorting, stock reservation math, and reason code validation.
+  - `applications/core/internal/modules/retail/retail_test.go`: Catch-weight scale gram-to-cent formula and cash drawer discrepancy reconciliation.
+  - `applications/core/internal/modules/commerce/commerce_test.go`: Server-side subtotal/delivery calculation, payment transition state machine, restock vs spoilage write-off policy, and reservation sweeper timeout detection.
+  - `applications/core/internal/middleware/auth_test.go`: JWT claims issuance, token verification, and RBAC matrix.
+  - `applications/core/internal/database/integration_test.go`: PostgreSQL connection pool and ACID transaction rollback on Port 1000.
 
 ---
 
@@ -339,7 +339,7 @@ go test -v ./...
 
 ### 1. Database Connection Issues
 - **Error:** `connect: connection refused` or `password authentication failed`.
-- **Solution:** Verify `DATABASE_URL` in `apps/core/.env`. PostgreSQL berjalan di port 1000: `postgres://postgres:admin@localhost:1000/berryfresh_db?sslmode=disable`. Pastikan database `berryfresh_db` sudah dibuat menggunakan `setup-db.bat` atau `setup-db.ps1`.
+- **Solution:** Verify `DATABASE_URL` in `applications/core/.env`. PostgreSQL berjalan di port 1000: `postgres://postgres:admin@localhost:1000/berryfresh_db?sslmode=disable`. Pastikan database `berryfresh_db` sudah dibuat menggunakan `setup-db.bat` atau `setup-db.ps1`.
 
 ### 2. RabbitMQ Refused Connection in Local Development
 - **Log Notice:** `[Outbox] RabbitMQ connection notice (dial tcp [::1]:5672: connectex: ...). Events will be queued in PostgreSQL outbox.`
@@ -347,7 +347,7 @@ go test -v ./...
 
 ### 3. CORS Configuration
 - **Error:** `CORS header 'Access-Control-Allow-Origin' missing` or `When 'AllowCredentials' is set to true, 'AllowOrigins' cannot contain wildcard '*'`.
-- **Solution:** `apps/core/internal/middleware/cors.go` explicitly allows origins `http://localhost:3000`, `http://localhost:3001`, `http://localhost:3002`, `http://localhost:5173` while supporting additional origins configured via `CORS_ALLOW_ORIGINS`.
+- **Solution:** `applications/core/internal/middleware/cors.go` explicitly allows origins `http://localhost:3000`, `http://localhost:3001`, `http://localhost:3002`, `http://localhost:5173` while supporting additional origins configured via `CORS_ALLOW_ORIGINS`.
 
 ---
 
