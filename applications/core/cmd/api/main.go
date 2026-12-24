@@ -9,8 +9,11 @@ import (
 	"syscall"
 	"time"
 
+	"berryfresh/core/internal/common/contract"
 	"berryfresh/core/internal/config"
+	"berryfresh/core/internal/constants"
 	"berryfresh/core/internal/database"
+	"berryfresh/core/internal/docs"
 	"berryfresh/core/internal/middleware"
 	"berryfresh/core/internal/modules/analytics"
 	"berryfresh/core/internal/modules/catalog"
@@ -18,6 +21,7 @@ import (
 	"berryfresh/core/internal/modules/identity"
 	"berryfresh/core/internal/modules/inventory"
 	"berryfresh/core/internal/modules/retail"
+	"berryfresh/core/internal/observability"
 	"berryfresh/core/internal/outbox"
 
 	"github.com/gofiber/fiber/v3"
@@ -29,7 +33,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Connect PostgreSQL (Neon / Local)
+	// Connect PostgreSQL (Neon / URL / Local localhost:1000 fallback)
 	db, err := database.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Printf("[Main] Warning: DB error: %v", err)
@@ -46,29 +50,40 @@ func main() {
 	reservationSweeper := commerce.NewReservationSweeper(db, outboxSvc)
 	reservationSweeper.Start(ctx, 1*time.Minute)
 
-	// Fiber v3 Application
+	// Observability tracker
+	tracker := observability.NewTracker(200)
+
+	// Fiber v3 Application with standardized error handler
 	app := fiber.New(fiber.Config{
 		AppName:      cfg.AppName,
 		ServerHeader: "Berry-Fresh-Core/1.0",
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
+		ErrorHandler: func(c fiber.Ctx, err error) error {
+			code := fiber.StatusInternalServerError
+			if e, ok := err.(*fiber.Error); ok {
+				code = e.Code
+			}
+			return contract.SendError(c, code, "", err.Error(), nil)
+		},
 	})
 
 	// Global Middlewares
+	app.Use(contract.RequestIDMiddleware())
+	app.Use(tracker.Middleware())
 	app.Use(middleware.NewCORS(cfg.CORSAllowOrigins))
 
-	// Health Check
-	app.Get("/health", func(c fiber.Ctx) error {
-		return c.JSON(fiber.Map{
-			"status":         "healthy",
-			"app_name":       cfg.AppName,
-			"environment":    cfg.AppEnv,
-			"database_ready": db.IsConnected(),
-			"outbox_active":  true,
-			"timestamp":      time.Now().Format(time.RFC3339),
-			"version":        "1.0.0",
-		})
-	})
+	// OpenAPI / Swagger UI
+	docs.RegisterRoutes(app)
+
+	// Observability Routes (public + admin-protected)
+	requireAuth := middleware.RequireAuth(cfg.JWTAccessSecret)
+	requireAdmin := middleware.RequireRoles(constants.RoleOwner, constants.RoleAdmin)
+	app.Get("/health", tracker.Health(cfg, db))
+	app.Get("/version", tracker.Version(cfg))
+	app.Get("/public", tracker.PublicInfo(cfg))
+	app.Get("/monitoring", requireAuth, requireAdmin, tracker.Monitoring(cfg, db))
+	app.Get("/activities", requireAuth, requireAdmin, tracker.Activities())
 
 	// Domain Handlers
 	authHandler := identity.NewAuthHandler(cfg, db)
@@ -80,6 +95,13 @@ func main() {
 
 	// API v1 Routing
 	api := app.Group("/api/v1")
+
+	// Observability aliases under /api/v1
+	api.Get("/health", tracker.Health(cfg, db))
+	api.Get("/version", tracker.Version(cfg))
+	api.Get("/public", tracker.PublicInfo(cfg))
+	api.Get("/monitoring", requireAuth, requireAdmin, tracker.Monitoring(cfg, db))
+	api.Get("/activities", requireAuth, requireAdmin, tracker.Activities())
 
 	// 1. Identity & Auth Routes
 	auth := api.Group("/auth")
@@ -121,10 +143,16 @@ func main() {
 	anl := api.Group("/analytics")
 	anl.Get("/overview", analyticsHandler.GetOverview)
 
+	// Standardized 404 handler
+	app.Use(func(c fiber.Ctx) error {
+		return contract.SendError(c, fiber.StatusNotFound, constants.ErrCodeNotFound, "Endpoint not found", nil)
+	})
+
 	// Graceful Shutdown
 	go func() {
 		addr := fmt.Sprintf(":%s", cfg.AppPort)
 		log.Printf("🍓 Berry Fresh Core API starting on http://localhost%s", addr)
+		log.Printf("📘 Swagger UI available at http://localhost%s/api/docs", addr)
 		if err := app.Listen(addr); err != nil {
 			log.Printf("[Server] Terminating listener: %v", err)
 		}
