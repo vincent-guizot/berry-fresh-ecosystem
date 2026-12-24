@@ -17,7 +17,7 @@ Aplikasi toko online berbasis **Next.js 15 (App Router)**, **React 19**, **TypeS
 ## 🏃 Menjalankan Aplikasi
 
 ```bash
-cd apps/shop
+cd applications/shop
 npm install
 npm run dev
 ```
