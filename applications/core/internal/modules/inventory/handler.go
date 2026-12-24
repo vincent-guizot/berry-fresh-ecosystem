@@ -6,6 +6,8 @@ import (
 	"math"
 	"time"
 
+	"berryfresh/core/internal/common/contract"
+	"berryfresh/core/internal/constants"
 	"berryfresh/core/internal/database"
 	"berryfresh/core/internal/outbox"
 
@@ -122,19 +124,15 @@ func (h *InventoryHandler) GetBatches(c fiber.Ctx) error {
 			}
 
 			if len(batches) > 0 {
-				return c.JSON(fiber.Map{
-					"success": true,
-					"count":   len(batches),
-					"data":    batches,
+				return contract.OK(c, "FEFO batches retrieved successfully", batches, fiber.Map{
+					"count": len(batches),
 				})
 			}
 		}
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"count":   len(fallbackBatches),
-		"data":    fallbackBatches,
+	return contract.OK(c, "FEFO batches retrieved successfully", fallbackBatches, fiber.Map{
+		"count": len(fallbackBatches),
 	})
 }
 
@@ -231,36 +229,38 @@ func (h *InventoryHandler) GetBalances(c fiber.Ctx) error {
 			}
 
 			if len(result) > 0 {
-				return c.JSON(fiber.Map{"success": true, "data": result})
+				return contract.OK(c, "Stock balances retrieved successfully", result, fiber.Map{
+					"count": len(result),
+				})
 			}
 		}
 	}
 
 	// Fallback response for offline / isolated mode
-	return c.JSON(fiber.Map{
-		"success": true,
-		"data": []fiber.Map{
-			{
-				"location_code": "WH-JKT-MAIN",
-				"location_name": "Central Warehouse Jakarta",
-				"location_type": "WAREHOUSE",
-				"items": []fiber.Map{
-					{"product_name": "Albion Strawberries (250g)", "quantity_on_hand": 530, "uom": "punnets"},
-					{"product_name": "Sweet Charlie Loose", "quantity_on_hand": 145.5, "uom": "kg"},
-					{"product_name": "Duke Blueberries (125g)", "quantity_on_hand": 220, "uom": "punnets"},
-				},
-			},
-			{
-				"location_code": "STORE-JKT-01",
-				"location_name": "Store Jakarta Central",
-				"location_type": "STORE",
-				"items": []fiber.Map{
-					{"product_name": "Albion Strawberries (250g)", "quantity_on_hand": 64, "uom": "punnets"},
-					{"product_name": "Sweet Charlie Loose", "quantity_on_hand": 18.2, "uom": "kg"},
-					{"product_name": "Duke Blueberries (125g)", "quantity_on_hand": 35, "uom": "punnets"},
-				},
+	fallbackBalances := []fiber.Map{
+		{
+			"location_code": "WH-JKT-MAIN",
+			"location_name": "Central Warehouse Jakarta",
+			"location_type": "WAREHOUSE",
+			"items": []fiber.Map{
+				{"product_name": "Albion Strawberries (250g)", "quantity_on_hand": 530, "uom": "punnets"},
+				{"product_name": "Sweet Charlie Loose", "quantity_on_hand": 145.5, "uom": "kg"},
+				{"product_name": "Duke Blueberries (125g)", "quantity_on_hand": 220, "uom": "punnets"},
 			},
 		},
+		{
+			"location_code": "STORE-JKT-01",
+			"location_name": "Store Jakarta Central",
+			"location_type": "STORE",
+			"items": []fiber.Map{
+				{"product_name": "Albion Strawberries (250g)", "quantity_on_hand": 64, "uom": "punnets"},
+				{"product_name": "Sweet Charlie Loose", "quantity_on_hand": 18.2, "uom": "kg"},
+				{"product_name": "Duke Blueberries (125g)", "quantity_on_hand": 35, "uom": "punnets"},
+			},
+		},
+	}
+	return contract.OK(c, "Stock balances retrieved successfully", fallbackBalances, fiber.Map{
+		"count": len(fallbackBalances),
 	})
 }
 
@@ -277,10 +277,7 @@ type StockAdjustmentRequest struct {
 func (h *InventoryHandler) RecordAdjustment(c fiber.Ctx) error {
 	var req StockAdjustmentRequest
 	if err := c.Bind().Body(&req); err != nil || req.BatchID == "" || req.QuantityBase <= 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"message": "Invalid adjustment payload. BatchID and positive QuantityBase are required.",
-		})
+		return contract.SendError(c, fiber.StatusBadRequest, constants.ErrCodeValidation, "Invalid adjustment payload. BatchID and positive QuantityBase are required.", nil)
 	}
 
 	validReasons := map[string]bool{
@@ -300,7 +297,7 @@ func (h *InventoryHandler) RecordAdjustment(c fiber.Ctx) error {
 	if h.db != nil && h.db.Pool != nil {
 		tx, err := h.db.Pool.Begin(ctx)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "message": "Failed to begin transaction"})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to begin transaction", nil)
 		}
 		defer tx.Rollback(ctx)
 
@@ -315,10 +312,7 @@ func (h *InventoryHandler) RecordAdjustment(c fiber.Ctx) error {
 		`, req.BatchID).Scan(&batchID, &prodID, &remainingQty)
 
 		if err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-				"success": false,
-				"message": fmt.Sprintf("Batch '%s' not found", req.BatchID),
-			})
+			return contract.SendError(c, fiber.StatusNotFound, constants.ErrCodeNotFound, fmt.Sprintf("Batch '%s' not found", req.BatchID), nil)
 		}
 
 		if req.ProductID == "" {
@@ -369,10 +363,7 @@ func (h *InventoryHandler) RecordAdjustment(c fiber.Ctx) error {
 		`, prodID, batchID, req.QuantityBase, req.ReasonCode, reporterID, req.Notes)
 
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"success": false,
-				"message": fmt.Sprintf("Failed to record adjustment: %v", err),
-			})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, fmt.Sprintf("Failed to record adjustment: %v", err), nil)
 		}
 
 		// 6. Append to immutable stock movements ledger
@@ -393,16 +384,9 @@ func (h *InventoryHandler) RecordAdjustment(c fiber.Ctx) error {
 		})
 
 		if err := tx.Commit(ctx); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"success": false,
-				"message": "Failed to commit adjustment transaction",
-			})
+			return contract.SendError(c, fiber.StatusInternalServerError, constants.ErrCodeInternal, "Failed to commit adjustment transaction", nil)
 		}
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"success": true,
-		"message": "Stock adjustment recorded and audited in database",
-		"data":    req,
-	})
+	return contract.Created(c, "Stock adjustment recorded and audited in database", req, nil)
 }

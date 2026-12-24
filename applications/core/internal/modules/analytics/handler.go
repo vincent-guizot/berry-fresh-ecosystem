@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"berryfresh/core/internal/common/contract"
 	"berryfresh/core/internal/database"
 
 	"github.com/gofiber/fiber/v3"
@@ -90,10 +91,7 @@ func (h *AnalyticsHandler) GetOverview(c fiber.Ctx) error {
 		kpi.TotalOutboxPublished = publishedOutbox
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"data":    kpi,
-	})
+	return contract.OK(c, "Analytics overview retrieved successfully", kpi, nil)
 }
 
 func formatIDR(cents int64) string {
