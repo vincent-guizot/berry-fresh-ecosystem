@@ -3,6 +3,9 @@ package middleware
 import (
 	"strings"
 
+	"berryfresh/core/internal/common/contract"
+	"berryfresh/core/internal/constants"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -20,10 +23,7 @@ func RequireAuth(jwtSecret string) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		authHeader := c.Get("Authorization")
 		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
-			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"success": false,
-				"message": "Missing or malformed Authorization header",
-			})
+			return contract.SendError(c, fiber.StatusUnauthorized, constants.ErrCodeUnauthorized, "Missing or malformed Authorization header", nil)
 		}
 
 		tokenString := strings.TrimPrefix(authHeader, "Bearer ")
@@ -34,10 +34,7 @@ func RequireAuth(jwtSecret string) fiber.Handler {
 		})
 
 		if err != nil || !token.Valid {
-			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"success": false,
-				"message": "Invalid or expired authentication token",
-			})
+			return contract.SendError(c, fiber.StatusUnauthorized, constants.ErrCodeUnauthorized, "Invalid or expired authentication token", nil)
 		}
 
 		c.Locals("user_id", claims.UserID)
@@ -54,14 +51,11 @@ func RequireRoles(allowedRoles ...string) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		userRole, ok := c.Locals("role").(string)
 		if !ok || userRole == "" {
-			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-				"success": false,
-				"message": "Forbidden: No role assigned to token",
-			})
+			return contract.SendError(c, fiber.StatusForbidden, constants.ErrCodeForbidden, "Forbidden: No role assigned to token", nil)
 		}
 
 		// Owner and Admin have global access
-		if userRole == "OWNER" || userRole == "ADMIN" {
+		if userRole == constants.RoleOwner || userRole == constants.RoleAdmin {
 			return c.Next()
 		}
 
@@ -71,9 +65,6 @@ func RequireRoles(allowedRoles ...string) fiber.Handler {
 			}
 		}
 
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-			"success": false,
-			"message": "Forbidden: Insufficient permissions for this resource",
-		})
+		return contract.SendError(c, fiber.StatusForbidden, constants.ErrCodeForbidden, "Forbidden: Insufficient permissions for this resource", nil)
 	}
 }
