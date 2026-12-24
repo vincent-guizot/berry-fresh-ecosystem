@@ -5,7 +5,7 @@ Dokumen ini berisi panduan teknis mendalam untuk konfigurasi dan eksekusi layana
 
 ---
 
-## 🏗️ 1. Arsitektur Back-End (`apps/core/`)
+## 🏗️ 1. Arsitektur Back-End (`applications/core/`)
 
 Layanan Core API mengelola seluruh logika bisnis sentral ekosistem Berry Fresh:
 - **Port Layanan:** `http://localhost:8080`
@@ -25,10 +25,10 @@ Layanan Core API mengelola seluruh logika bisnis sentral ekosistem Berry Fresh:
 1. **Go:** Versi 1.24 atau lebih baru (`go version`).
 2. **PostgreSQL:** Service aktif di port **1000** (Service bawaan sistem atau instance PostgreSQL lokal).
 
-### B. Konfigurasi Lingkungan (`apps/core/.env`)
+### B. Konfigurasi Lingkungan (`applications/core/.env`)
 Salin file template `.env.example`:
 ```bash
-cd apps/core
+cd applications/core
 copy .env.example .env
 ```
 
@@ -54,7 +54,7 @@ Ekosistem Berry Fresh memiliki skrip mandiri pintar yang:
 ### Cara Menjalankan (Pilih Salah Satu):
 
 #### Opsi 1: Klik Dua Kali Skrip Otomatis
-- Double-click file `setup-db.bat` di root direktori proyek atau di dalam folder `panduan-instalasi/`.
+- Double-click file `setup-db.bat` di root direktori proyek.
 
 #### Opsi 2: Menggunakan PowerShell
 ```powershell
@@ -63,7 +63,7 @@ Ekosistem Berry Fresh memiliki skrip mandiri pintar yang:
 
 #### Opsi 3: Eksekusi Langsung via Go CLI
 ```bash
-cd apps/core
+cd applications/core
 go run ./cmd/seed
 ```
 
@@ -87,7 +87,7 @@ go run ./cmd/seed
 ### A. Menjalankan Core HTTP API Server
 Buka terminal dan jalankan:
 ```bash
-cd apps/core
+cd applications/core
 go run ./cmd/api
 ```
 Layanan akan mulai menerima request di:
@@ -99,7 +99,7 @@ Layanan akan mulai menerima request di:
 ### B. Menjalankan Outbox Worker (Pemroses Event Asinkron)
 Di terminal terpisah, jalankan worker untuk memproses outbox events:
 ```bash
-cd apps/core
+cd applications/core
 go run ./cmd/worker
 ```
 Worker akan memproses antrean `outbox_events` dan menyiarkan notifikasi serta sinkronisasi event antar modul.
@@ -111,17 +111,17 @@ Worker akan memproses antrean `outbox_events` dan menyiarkan notifikasi serta si
 Seluruh pengujian unit dan integrasi database telah divalidasi 100% lulus pada PostgreSQL port 1000:
 
 ```bash
-cd apps/core
+cd applications/core
 go test -v -count=1 ./...
 ```
 
 Hasil uji modul:
-- `apps/core/internal/database`: Pengujian koneksi DB & eksekusi 9 migrasi.
-- `apps/core/internal/middleware`: Pengujian JWT Auth & CORS handling.
-- `apps/core/internal/modules/commerce`: Pengujian full lifecycle checkout, payment, cancellation, and inventory allocation hold.
-- `apps/core/internal/modules/inventory`: Pengujian FEFO sorting, write-offs susut, dan pencegahan overselling.
-- `apps/core/internal/modules/retail`: Pengujian buka/tutup shift kasir dan rekonsiliasi kas.
-- `apps/core/internal/e2e`: Pengujian End-to-End integrasi multi-modul.
+- `applications/core/internal/database`: Pengujian koneksi DB & eksekusi 9 migrasi.
+- `applications/core/internal/middleware`: Pengujian JWT Auth & CORS handling.
+- `applications/core/internal/modules/commerce`: Pengujian full lifecycle checkout, payment, cancellation, and inventory allocation hold.
+- `applications/core/internal/modules/inventory`: Pengujian FEFO sorting, write-offs susut, dan pencegahan overselling.
+- `applications/core/internal/modules/retail`: Pengujian buka/tutup shift kasir dan rekonsiliasi kas.
+- `applications/core/internal/e2e`: Pengujian End-to-End integrasi multi-modul.
 
 ---
 

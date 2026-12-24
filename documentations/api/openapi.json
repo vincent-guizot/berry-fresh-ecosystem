@@ -1,0 +1,3085 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Berry Fresh Core API",
+    "version": "1.0.0",
+    "description": "Modular monolith backend for the Berry Fresh omnichannel ecosystem (Identity, Catalog, Inventory FEFO, Retail POS, Commerce, Analytics, and Observability). All endpoints return the canonical 6-key response envelope and X-Request-Id header."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Local Core API Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Observability",
+      "description": "Health, version, public metadata, monitoring, and activity logs"
+    },
+    {
+      "name": "Identity",
+      "description": "Authentication and session identity"
+    },
+    {
+      "name": "Catalog",
+      "description": "Products, channels, and POS PLU quick keys"
+    },
+    {
+      "name": "Inventory",
+      "description": "FEFO batches, stock balances, and adjustments"
+    },
+    {
+      "name": "Retail POS",
+      "description": "Cashier shifts, POS checkout, and dynamic QRIS"
+    },
+    {
+      "name": "Commerce",
+      "description": "E-commerce orders, payment, cancellation, refund, and fulfillment"
+    },
+    {
+      "name": "Analytics",
+      "description": "Omnichannel operational overview KPIs"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ErrorBody": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "VALIDATION_ERROR"
+          },
+          "message": {
+            "type": "string",
+            "example": "Invalid request payload"
+          },
+          "details": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data",
+          "meta",
+          "error",
+          "requestId"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "example": null
+          },
+          "meta": {
+            "type": "object",
+            "nullable": true,
+            "example": null
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "required": [
+          "page",
+          "limit",
+          "total",
+          "totalPages",
+          "hasNextPage",
+          "hasPrevPage"
+        ],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "example": 20
+          },
+          "total": {
+            "type": "integer",
+            "example": 6
+          },
+          "totalPages": {
+            "type": "integer",
+            "example": 1
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": false
+          },
+          "hasPrevPage": {
+            "type": "boolean",
+            "example": false
+          }
+        }
+      },
+      "HealthData": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "healthy"
+          },
+          "service": {
+            "type": "string",
+            "example": "berryfresh-core"
+          },
+          "appName": {
+            "type": "string",
+            "example": "Berry Fresh Core"
+          },
+          "environment": {
+            "type": "string",
+            "example": "development"
+          },
+          "version": {
+            "type": "string",
+            "example": "1.0.0"
+          },
+          "databaseReady": {
+            "type": "boolean"
+          },
+          "dbProvider": {
+            "type": "string",
+            "example": "local"
+          },
+          "outboxActive": {
+            "type": "boolean"
+          },
+          "uptimeSeconds": {
+            "type": "integer"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VersionData": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "appName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "goVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicInfoData": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "docsUrl": {
+            "type": "string",
+            "example": "/api/docs"
+          },
+          "openapiUrl": {
+            "type": "string",
+            "example": "/api/docs.json"
+          },
+          "healthUrl": {
+            "type": "string",
+            "example": "/health"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MonitoringData": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "databaseReady": {
+            "type": "boolean"
+          },
+          "dbProvider": {
+            "type": "string"
+          },
+          "uptimeSeconds": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "errors": {
+                "type": "integer"
+              }
+            }
+          },
+          "runtime": {
+            "type": "object",
+            "properties": {
+              "goroutines": {
+                "type": "integer"
+              },
+              "heapAllocMB": {
+                "type": "number"
+              },
+              "sysMemMB": {
+                "type": "number"
+              },
+              "goVersion": {
+                "type": "string"
+              }
+            }
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ActivityEntry": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "durationMs": {
+            "type": "integer"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UserInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "example": "ADMIN"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "store_id": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "tests@mail.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "123"
+          }
+        }
+      },
+      "LoginData": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "example": 86400
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserInfo"
+          }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "plu_code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "variety": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "uom_name": {
+            "type": "string"
+          },
+          "is_catch_weight": {
+            "type": "boolean"
+          },
+          "price_cents": {
+            "type": "integer"
+          },
+          "compare_at_price_cents": {
+            "type": "integer"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "shelf_life_days": {
+            "type": "integer"
+          },
+          "storage_temp_c": {
+            "type": "number"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BatchInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "batch_code": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "farm_name": {
+            "type": "string"
+          },
+          "harvest_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "best_before_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "hours_remaining": {
+            "type": "integer"
+          },
+          "quality_grade": {
+            "type": "string"
+          },
+          "brix": {
+            "type": "number"
+          },
+          "remaining_quantity_base": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "fefo_order": {
+            "type": "integer"
+          }
+        }
+      },
+      "StockBalanceItem": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "quantity_on_hand": {
+            "type": "number"
+          },
+          "quantity_reserved": {
+            "type": "number"
+          },
+          "quantity_available": {
+            "type": "number"
+          }
+        }
+      },
+      "StockBalanceGroup": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "location_name": {
+            "type": "string"
+          },
+          "location_type": {
+            "type": "string",
+            "enum": [
+              "WAREHOUSE",
+              "STORE"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockBalanceItem"
+            }
+          }
+        }
+      },
+      "StockAdjustmentRequest": {
+        "type": "object",
+        "required": [
+          "batch_id",
+          "quantity_base"
+        ],
+        "properties": {
+          "batch_id": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string"
+          },
+          "store_id": {
+            "type": "string"
+          },
+          "facility_id": {
+            "type": "string"
+          },
+          "quantity_base": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "reason_code": {
+            "type": "string",
+            "enum": [
+              "MOISTURE_LOSS",
+              "SPOILED_DISCARD",
+              "DEFECT_DOWNGRADE",
+              "DAMAGED_TRANSIT",
+              "COUNT_DISCREPANCY"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "ShiftSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "register_id": {
+            "type": "string"
+          },
+          "register_code": {
+            "type": "string"
+          },
+          "store_name": {
+            "type": "string"
+          },
+          "cashier_name": {
+            "type": "string"
+          },
+          "opened_at": {
+            "type": "string"
+          },
+          "closed_at": {
+            "type": "string"
+          },
+          "opening_cash_float_cents": {
+            "type": "integer"
+          },
+          "closing_cash_actual_cents": {
+            "type": "integer"
+          },
+          "expected_cash_cents": {
+            "type": "integer"
+          },
+          "cash_discrepancy_cents": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total_transactions": {
+            "type": "integer"
+          },
+          "total_revenue_cents": {
+            "type": "integer"
+          }
+        }
+      },
+      "OpenShiftRequest": {
+        "type": "object",
+        "required": [
+          "register_id",
+          "opening_cash_float_cents"
+        ],
+        "properties": {
+          "register_id": {
+            "type": "string",
+            "example": "POS-REG-01"
+          },
+          "opening_cash_float_cents": {
+            "type": "integer",
+            "example": 200000
+          }
+        }
+      },
+      "CloseShiftRequest": {
+        "type": "object",
+        "required": [
+          "actual_cash_cents"
+        ],
+        "properties": {
+          "actual_cash_cents": {
+            "type": "integer",
+            "example": 2045000
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "CloseShiftResult": {
+        "type": "object",
+        "properties": {
+          "shift_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "opening_cash_cents": {
+            "type": "integer"
+          },
+          "total_sales_cents": {
+            "type": "integer"
+          },
+          "expected_cash_cents": {
+            "type": "integer"
+          },
+          "actual_cash_cents": {
+            "type": "integer"
+          },
+          "discrepancy_cents": {
+            "type": "integer"
+          },
+          "reconciliation_status": {
+            "type": "boolean"
+          }
+        }
+      },
+      "POSCartItem": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity_base"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "string"
+          },
+          "quantity_base": {
+            "type": "number"
+          },
+          "is_catch_weight": {
+            "type": "boolean"
+          },
+          "unit_price_cents": {
+            "type": "integer"
+          },
+          "line_total_cents": {
+            "type": "integer"
+          }
+        }
+      },
+      "POSCheckoutRequest": {
+        "type": "object",
+        "required": [
+          "items",
+          "payment_method"
+        ],
+        "properties": {
+          "receipt_number": {
+            "type": "string"
+          },
+          "shift_id": {
+            "type": "string"
+          },
+          "store_id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/POSCartItem"
+            }
+          },
+          "subtotal_cents": {
+            "type": "integer"
+          },
+          "discount_cents": {
+            "type": "integer"
+          },
+          "tax_cents": {
+            "type": "integer"
+          },
+          "total_amount_cents": {
+            "type": "integer"
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "QRIS_DYNAMIC"
+            ]
+          },
+          "cash_tendered_cents": {
+            "type": "integer"
+          }
+        }
+      },
+      "POSReceiptData": {
+        "type": "object",
+        "properties": {
+          "receipt_number": {
+            "type": "string"
+          },
+          "transacted_at": {
+            "type": "string"
+          },
+          "register_code": {
+            "type": "string"
+          },
+          "cashier_name": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/POSCartItem"
+            }
+          },
+          "subtotal_cents": {
+            "type": "integer"
+          },
+          "discount_cents": {
+            "type": "integer"
+          },
+          "tax_cents": {
+            "type": "integer"
+          },
+          "total_amount_cents": {
+            "type": "integer"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "cash_tendered_cents": {
+            "type": "integer"
+          },
+          "cash_change_cents": {
+            "type": "integer"
+          },
+          "idempotent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "QRISData": {
+        "type": "object",
+        "properties": {
+          "transaction_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "qris_string": {
+            "type": "string"
+          },
+          "qr_image_url": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer"
+          }
+        }
+      },
+      "OrderItemInput": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "unit_price_cents": {
+            "type": "integer"
+          },
+          "line_total_cents": {
+            "type": "integer"
+          }
+        }
+      },
+      "OrderCheckoutRequest": {
+        "type": "object",
+        "required": [
+          "customer_name",
+          "customer_phone",
+          "delivery_address",
+          "items"
+        ],
+        "properties": {
+          "customer_name": {
+            "type": "string"
+          },
+          "customer_phone": {
+            "type": "string"
+          },
+          "customer_email": {
+            "type": "string",
+            "format": "email"
+          },
+          "delivery_address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "postal_code": {
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "QRIS",
+              "BANK_TRANSFER"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemInput"
+            }
+          }
+        }
+      },
+      "OrderItemDetail": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "batch_code": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_price_cents": {
+            "type": "integer"
+          },
+          "line_total_cents": {
+            "type": "integer"
+          }
+        }
+      },
+      "OrderSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "customer_phone": {
+            "type": "string"
+          },
+          "customer_email": {
+            "type": "string"
+          },
+          "delivery_address": {
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "subtotal_cents": {
+            "type": "integer"
+          },
+          "delivery_fee_cents": {
+            "type": "integer"
+          },
+          "total_amount_cents": {
+            "type": "integer"
+          },
+          "refund_amount_cents": {
+            "type": "integer"
+          },
+          "refund_reason": {
+            "type": "string"
+          },
+          "paid_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "refunded_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "item_count": {
+            "type": "integer"
+          },
+          "items_count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemDetail"
+            }
+          },
+          "qr_code_url": {
+            "type": "string"
+          },
+          "virtual_account": {
+            "type": "string"
+          },
+          "bank_name": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderStatusData": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "refund_amount_cents": {
+            "type": "integer"
+          },
+          "restocked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CancelOrderRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RefundOrderRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "restock": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FulfillmentRequest": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PACKING",
+              "IN_TRANSIT",
+              "DELIVERED"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "AnalyticsOverview": {
+        "type": "object",
+        "properties": {
+          "gross_sales_today_cents": {
+            "type": "integer"
+          },
+          "gross_sales_formatted": {
+            "type": "string"
+          },
+          "active_batches_count": {
+            "type": "integer"
+          },
+          "cold_storage_temp_c": {
+            "type": "number"
+          },
+          "shrinkage_percentage": {
+            "type": "number"
+          },
+          "pos_sales_cents": {
+            "type": "integer"
+          },
+          "ecommerce_sales_cents": {
+            "type": "integer"
+          },
+          "manual_sales_cents": {
+            "type": "integer"
+          },
+          "total_outbox_pending": {
+            "type": "integer"
+          },
+          "total_outbox_published": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Service health and database readiness",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HealthData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Service version metadata",
+        "responses": {
+          "200": {
+            "description": "Version retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VersionData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Public service discovery metadata",
+        "responses": {
+          "200": {
+            "description": "Public metadata retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PublicInfoData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/monitoring": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Runtime monitoring metrics (Admin/Owner)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Monitoring metrics retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MonitoringData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/activities": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Recent request activity logs (Admin/Owner)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activities retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ActivityEntry"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "pagination": {
+                          "$ref": "#/components/schemas/PaginationMeta"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "offset": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Authenticate user and issue JWT tokens",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LoginData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Retrieve currently authenticated user profile",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User profile retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UserInfo"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/products": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "List active products with channel pricing",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "ECOMMERCE"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variety",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Products retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "pagination": {
+                          "$ref": "#/components/schemas/PaginationMeta"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "offset": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/products/{id}": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Retrieve product by UUID, SKU, or barcode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/plu-quick-keys": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "List POS PLU quick keys",
+        "responses": {
+          "200": {
+            "description": "PLU quick keys retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/batches": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "summary": "List active batches ordered by FEFO",
+        "responses": {
+          "200": {
+            "description": "FEFO batches retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BatchInfo"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/balances": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "summary": "List stock balances grouped by warehouse and store",
+        "responses": {
+          "200": {
+            "description": "Stock balances retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StockBalanceGroup"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/adjustments": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "summary": "Record audited stock adjustment / spoilage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockAdjustmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Stock adjustment recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StockAdjustmentRequest"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid adjustment payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Batch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retail/shifts/current": {
+      "get": {
+        "tags": [
+          "Retail POS"
+        ],
+        "summary": "Get active cashier shift for terminal",
+        "parameters": [
+          {
+            "name": "register_code",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "POS-REG-01"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current shift retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ShiftSession"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retail/shifts/history": {
+      "get": {
+        "tags": [
+          "Retail POS"
+        ],
+        "summary": "Get recent cashier shift history",
+        "responses": {
+          "200": {
+            "description": "Shift history retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ShiftSession"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retail/shifts/open": {
+      "post": {
+        "tags": [
+          "Retail POS"
+        ],
+        "summary": "Open a new cashier shift",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenShiftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Shift opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ShiftSession"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retail/shifts/close": {
+      "post": {
+        "tags": [
+          "Retail POS"
+        ],
+        "summary": "Close and reconcile active cashier shift",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseShiftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Shift reconciled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CloseShiftResult"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retail/sales/checkout": {
+      "post": {
+        "tags": [
+          "Retail POS"
+        ],
+        "summary": "Complete idempotent POS sale with FEFO deduction",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/POSCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "POS sale completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/POSReceiptData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid checkout payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retail/sales/qris/generate": {
+      "get": {
+        "tags": [
+          "Retail POS"
+        ],
+        "summary": "Generate dynamic QRIS payment payload",
+        "parameters": [
+          {
+            "name": "amount",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "50000"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "QRIS generated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/QRISData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commerce/orders": {
+      "get": {
+        "tags": [
+          "Commerce"
+        ],
+        "summary": "List e-commerce orders with filters and pagination",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orders retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderSummary"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "pagination": {
+                          "$ref": "#/components/schemas/PaginationMeta"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "offset": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commerce/orders/checkout": {
+      "post": {
+        "tags": [
+          "Commerce"
+        ],
+        "summary": "Create e-commerce order and reserve FEFO stock",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderSummary"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid order payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commerce/orders/{id}/pay": {
+      "post": {
+        "tags": [
+          "Commerce"
+        ],
+        "summary": "Confirm payment and commit FEFO reservations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderStatusData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commerce/orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Commerce"
+        ],
+        "summary": "Cancel pending order and release stock reservations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderStatusData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cannot cancel order in current status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commerce/orders/{id}/refund": {
+      "post": {
+        "tags": [
+          "Commerce"
+        ],
+        "summary": "Refund paid order with restock or spoilage write-off",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order refunded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderStatusData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cannot refund order in current status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commerce/orders/{id}/fulfillment": {
+      "patch": {
+        "tags": [
+          "Commerce"
+        ],
+        "summary": "Advance order fulfillment stage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FulfillmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fulfillment updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderStatusData"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fulfillment transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commerce/orders/{orderNumber}": {
+      "get": {
+        "tags": [
+          "Commerce"
+        ],
+        "summary": "Track order by order number or UUID",
+        "parameters": [
+          {
+            "name": "orderNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderSummary"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/overview": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Get omnichannel overview KPIs",
+        "responses": {
+          "200": {
+            "description": "Analytics overview retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data",
+                    "meta",
+                    "error",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request processed successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsOverview"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "error": {
+                      "$ref": "#/components/schemas/ErrorBody",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
