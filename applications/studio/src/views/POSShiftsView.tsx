@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Store, User, CheckCircle2, ShieldAlert, RefreshCw, AlertCircle } from 'lucide-react';
 import { Shift } from '../types';
-import { CORE_API_URL } from '../api';
+import { apiRequest } from '../services/apiClient';
 
 const FALLBACK_SHIFTS: Shift[] = [
   {
@@ -57,14 +57,9 @@ export const POSShiftsView: React.FC = () => {
   const fetchShifts = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/retail/shifts/history`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-          setShifts(json.data);
-        }
+      const { ok, body: json } = await apiRequest<Shift[]>('/api/v1/retail/shifts/history', {}, 3000);
+      if (ok && json.data && Array.isArray(json.data) && json.data.length > 0) {
+        setShifts(json.data);
       }
     } catch (e) {
       console.warn('Shifts API error, using cached shifts');

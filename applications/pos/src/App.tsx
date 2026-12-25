@@ -20,8 +20,8 @@ import {
   QueuedSale,
 } from './storage/posStorage';
 import { Store, User, Clock, RefreshCw, CheckCircle2 } from 'lucide-react';
-
-const CORE_API_URL = ((import.meta as any).env?.VITE_CORE_API_URL as string) || 'http://localhost:8080';
+import { apiRequest } from './services/apiClient';
+import { DEFAULT_REGISTER_CODE } from './constants';
 
 const INITIAL_PRODUCTS: Product[] = [
   {
@@ -163,15 +163,10 @@ export default function App() {
   // Fetch live products from Core catalog API
   const fetchProducts = useCallback(async () => {
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/catalog/products?channel=POS`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && Array.isArray(data.data) && data.data.length > 0) {
-          setProducts(data.data);
-          saveCachedProducts(data.data);
-        }
+      const { ok, body } = await apiRequest<Product[]>('/api/v1/catalog/products?channel=POS', {}, 3000);
+      if (ok && body && Array.isArray(body.data) && body.data.length > 0) {
+        setProducts(body.data);
+        saveCachedProducts(body.data);
       }
     } catch (e) {
       // Keep cached / initial products
@@ -181,15 +176,14 @@ export default function App() {
   // Sync Shift from Core API
   const fetchShift = useCallback(async () => {
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/retail/shifts/current?register_code=POS-REG-01`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.data) {
-          setShift(data.data);
-          saveLocalShift(data.data);
-        }
+      const { ok, body } = await apiRequest<ShiftInfo>(
+        `/api/v1/retail/shifts/current?register_code=${DEFAULT_REGISTER_CODE}`,
+        {},
+        3000
+      );
+      if (ok && body && body.data) {
+        setShift(body.data);
+        saveLocalShift(body.data);
       }
     } catch (e) {
       // Keep local shift
@@ -206,14 +200,12 @@ export default function App() {
 
     for (const item of queue) {
       try {
-        const res = await fetch(`${CORE_API_URL}/api/v1/retail/sales/checkout`, {
+        const { ok } = await apiRequest('/api/v1/retail/sales/checkout', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(item.payload),
-          signal: AbortSignal.timeout(4000),
-        });
+        }, 4000);
 
-        if (res.ok) {
+        if (ok) {
           removeOfflineSale(item.receipt_number);
           syncedCount++;
         }
@@ -237,11 +229,8 @@ export default function App() {
   useEffect(() => {
     const checkConnection = async () => {
       try {
-        const res = await fetch(`${CORE_API_URL}/health`, {
-          method: 'GET',
-          signal: AbortSignal.timeout(2000),
-        });
-        if (res.ok) {
+        const { ok } = await apiRequest('/health', { method: 'GET' }, 2000);
+        if (ok) {
           setIsOffline(false);
           // If returning from offline, sync queued sales
           if (loadOfflineSales().length > 0) {
@@ -375,13 +364,11 @@ export default function App() {
     // Try posting to Core API
     let savedOnline = false;
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/retail/sales/checkout`, {
+      const { ok } = await apiRequest('/api/v1/retail/sales/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(checkoutPayload),
-        signal: AbortSignal.timeout(3500),
-      });
-      if (res.ok) {
+      }, 3500);
+      if (ok) {
         savedOnline = true;
       } else {
         throw new Error('Server error');
@@ -413,9 +400,8 @@ export default function App() {
 
   const handleCloseShift = async (actualCash: number) => {
     try {
-      await fetch(`${CORE_API_URL}/api/v1/retail/shifts/close`, {
+      await apiRequest('/api/v1/retail/shifts/close', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ actual_cash_cents: actualCash, notes: 'End-of-shift drawer reconciliation' }),
       });
     } catch (e) {
@@ -427,18 +413,17 @@ export default function App() {
 
   const handleOpenShift = async (openingFloat: number) => {
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/retail/shifts/open`, {
+      const { ok, body } = await apiRequest<ShiftInfo>('/api/v1/retail/shifts/open', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ register_id: shift.register_id || 'POS-REG-01', opening_cash_float_cents: openingFloat }),
+        body: JSON.stringify({
+          register_id: shift.register_id || DEFAULT_REGISTER_CODE,
+          opening_cash_float_cents: openingFloat,
+        }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.data) {
-          setShift(data.data);
-          setIsShiftOpen(false);
-          return;
-        }
+      if (ok && body.data) {
+        setShift(body.data);
+        setIsShiftOpen(false);
+        return;
       }
     } catch (e) {
       console.warn('Shift open recorded locally');
