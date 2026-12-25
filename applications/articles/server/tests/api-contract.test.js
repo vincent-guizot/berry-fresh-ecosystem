@@ -132,3 +132,11 @@ test('Express HTTP routes conform to 6-key envelope and X-Request-Id', async () 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('static documentations/api/openapi.articles.json matches live openapiSpec', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const staticPath = path.resolve(__dirname, '../../../../documentations/api/openapi.articles.json');
+  const staticSpec = JSON.parse(fs.readFileSync(staticPath, 'utf8'));
+  assert.deepEqual(staticSpec, openapiSpec);
+});
