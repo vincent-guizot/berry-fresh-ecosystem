@@ -1,12 +1,13 @@
 const express = require('express');
-const router = express.Router();
 const {
   getArticles,
   getArticleBySlug,
   createArticle,
   likeArticle,
   addComment,
-} = require('../controllers/articleController');
+} = require('./article.controller');
+
+const router = express.Router();
 
 router.get('/', getArticles);
 router.post('/', createArticle);

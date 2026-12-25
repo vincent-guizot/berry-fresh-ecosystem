@@ -11,15 +11,13 @@ import {
   Chip,
   Button,
 } from '@mui/material';
-import axios from 'axios';
+import { apiClient } from './services/apiClient';
 import Navbar from './components/Navbar';
 import Banner from './components/Banner';
 import FilterBar from './components/FilterBar';
 import ArticleCard from './components/ArticleCard';
 import ArticleReaderModal from './components/ArticleReaderModal';
 import NewArticleModal from './components/NewArticleModal';
-
-const API_BASE = (import.meta.env?.VITE_ARTICLES_API_URL) || 'http://localhost:5000/api';
 
 const DEFAULT_ARTICLES = [
   {
@@ -161,7 +159,7 @@ export default function App() {
       if (selectedFruit !== 'All') params.fruitType = selectedFruit;
       if (searchQuery) params.search = searchQuery;
 
-      const res = await axios.get(`${API_BASE}/articles`, { params, timeout: 2500 });
+      const res = await apiClient.get('/articles', { params, timeout: 2500 });
       if (res.data && res.data.data) {
         setArticles(res.data.data);
       }
@@ -197,7 +195,7 @@ export default function App() {
 
   const handleLike = async (slugOrId) => {
     try {
-      await axios.post(`${API_BASE}/articles/${slugOrId}/like`);
+      await apiClient.post(`/articles/${slugOrId}/like`);
     } catch (e) {
       // ignore
     }
@@ -217,7 +215,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     try {
-      await axios.post(`${API_BASE}/articles/${slugOrId}/comments`, { authorName, content });
+      await apiClient.post(`/articles/${slugOrId}/comments`, { authorName, content });
     } catch (e) {
       // local fallback
     }
@@ -241,7 +239,7 @@ export default function App() {
 
   const handleCreateArticle = async (newArticleData) => {
     try {
-      const res = await axios.post(`${API_BASE}/articles`, newArticleData);
+      const res = await apiClient.post('/articles', newArticleData);
       if (res.data && res.data.data) {
         setArticles([res.data.data, ...articles]);
       }

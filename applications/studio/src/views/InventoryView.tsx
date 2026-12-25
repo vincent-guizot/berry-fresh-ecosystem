@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Boxes, AlertOctagon, Plus, CheckCircle2, RefreshCw, AlertCircle } from 'lucide-react';
-import { CORE_API_URL } from '../api';
+import { apiRequest } from '../services/apiClient';
 
 interface BalanceItem {
   product_name: string;
@@ -56,14 +56,9 @@ export const InventoryView: React.FC = () => {
   const fetchBalances = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/inventory/balances`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-          setLocations(json.data);
-        }
+      const { ok, body: json } = await apiRequest<LocationGroup[]>('/api/v1/inventory/balances', {}, 3000);
+      if (ok && json.data && Array.isArray(json.data) && json.data.length > 0) {
+        setLocations(json.data);
       }
     } catch (e) {
       console.warn('Inventory balances API error, using cached balances');
@@ -81,9 +76,8 @@ export const InventoryView: React.FC = () => {
     setSubmitting(true);
 
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/inventory/adjustments`, {
+      const { ok, body: json } = await apiRequest('/api/v1/inventory/adjustments', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           batch_id: adjustData.batch_id,
           quantity_base: adjustData.quantity,
@@ -92,8 +86,7 @@ export const InventoryView: React.FC = () => {
         }),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
+      if (!ok || !json.success) {
         throw new Error(json.message || 'Adjustment failed');
       }
 

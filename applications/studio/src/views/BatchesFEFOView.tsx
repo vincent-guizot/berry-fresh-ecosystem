@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Batch } from '../types';
 import { Clock, RefreshCw, AlertTriangle, AlertCircle } from 'lucide-react';
-import { CORE_API_URL } from '../api';
+import { apiRequest } from '../services/apiClient';
 
 const FALLBACK_BATCHES: Batch[] = [
   {
@@ -60,16 +60,13 @@ export const BatchesFEFOView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/inventory/batches`, {
-        signal: AbortSignal.timeout(4000),
-      });
-      if (res.ok) {
-        const json = await res.json();
+      const { ok, status, body: json } = await apiRequest<Batch[]>('/api/v1/inventory/batches', {}, 4000);
+      if (ok) {
         if (json.data && Array.isArray(json.data) && json.data.length > 0) {
           setBatches(json.data);
         }
       } else {
-        throw new Error(`HTTP error ${res.status}`);
+        throw new Error(`HTTP error ${status}`);
       }
     } catch (e: any) {
       console.warn('Batches API error, using cached lots:', e.message);

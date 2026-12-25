@@ -15,25 +15,36 @@ const {
   activitiesHandler,
 } = require('./observability');
 const { registerDocsRoutes } = require('./docs/openapi');
-const articleRoutes = require('./routes/articleRoutes');
-const categoryRoutes = require('./routes/categoryRoutes');
+const articleRoutes = require('./modules/articles/article.routes');
+const categoryRoutes = require('./modules/categories/category.routes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Connect to MongoDB (non-blocking)
-connectDB();
+function resolveCorsOrigins() {
+  const raw = String(process.env.CORS_ALLOW_ORIGINS || '').trim();
+  if (!raw || raw === '*') return '*';
+  const list = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  return list.length > 0 ? list : '*';
+}
+
+// Connect to MongoDB (non-blocking) when not running tests
+if (process.env.NODE_ENV !== 'test') {
+  connectDB();
+}
 
 // Middleware
 app.use(requestIdMiddleware);
 app.use(trackingMiddleware);
 app.use(cors({
-  origin: '*',
+  origin: resolveCorsOrigins(),
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', HEADER_REQUEST_ID],
   exposedHeaders: [HEADER_REQUEST_ID],
 }));
-app.use(morgan('dev'));
+if (process.env.NODE_ENV !== 'test') {
+  app.use(morgan('dev'));
+}
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -62,12 +73,12 @@ app.use((req, res) => {
 
 // Global Error Handler
 app.use((err, req, res, next) => {
-  console.error('[Error]', err.stack);
+  console.error('[Error]', err.stack || err.message);
   return sendError(req, res, 500, ERROR_CODES.INTERNAL_ERROR, err.message || 'Internal Server Error');
 });
 
 // Start listening
-if (process.env.NODE_ENV !== 'test') {
+if (require.main === module && process.env.NODE_ENV !== 'test') {
   app.listen(PORT, () => {
     console.log(`🍓 Berry Fresh Articles API is running on http://localhost:${PORT}`);
     console.log(`📘 Swagger UI: http://localhost:${PORT}/api/docs`);

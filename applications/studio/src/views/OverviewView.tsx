@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   RefreshCw,
 } from 'lucide-react';
-import { CORE_API_URL } from '../api';
+import { apiRequest } from '../services/apiClient';
 
 export const OverviewView: React.FC = () => {
   const [loading, setLoading] = useState(false);
@@ -28,14 +28,9 @@ export const OverviewView: React.FC = () => {
   const fetchOverview = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/analytics/overview`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.data) {
-          setData(json.data);
-        }
+      const { ok, body: json } = await apiRequest<typeof data>('/api/v1/analytics/overview', {}, 3000);
+      if (ok && json.data) {
+        setData(json.data);
       }
     } catch (e) {
       console.warn('Overview API fetch error, using live cache');

@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fresh_secret}
       POSTGRES_DB: ${POSTGRES_DB:-berryfresh_db}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-1000}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -79,7 +79,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-berryfresh_jwt_access_secret_2026_super_secure_key}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-berryfresh_jwt_refresh_secret_2026_super_secure_key}
-      CORS_ALLOW_ORIGINS: "*"
+      CORS_ALLOW_ORIGINS: "${CORS_ALLOW_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:5173}"
     ports:
       - "8080:8080"
     healthcheck:
@@ -147,7 +147,9 @@ services:
       - mongodb
     environment:
       PORT: "5000"
-      MONGODB_URI: mongodb://mongodb:27017/berryfresh_articles
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/berryfresh_articles}
+      CORE_API_URL: http://core:8080
+      CORS_ALLOW_ORIGINS: "${ARTICLES_CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}"
       NODE_ENV: production
     ports:
       - "5000:5000"

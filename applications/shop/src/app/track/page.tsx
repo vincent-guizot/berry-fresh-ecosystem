@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { CORE_API_URL } from '../../lib/api';
+import { apiRequest } from '../../services/apiClient';
 import {
   Search,
   Package,
@@ -64,8 +64,9 @@ function OrderTrackerContent() {
     try {
       setLoading(true);
       setErrorMsg(null);
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders/${encodeURIComponent(trimmed)}`);
-      const json = await res.json();
+      const { body: json } = await apiRequest<OrderDetail>(
+        `/api/v1/commerce/orders/${encodeURIComponent(trimmed)}`
+      );
       if (json.success && json.data) {
         setOrder(json.data);
       } else {
@@ -98,12 +99,13 @@ function OrderTrackerContent() {
     }
     try {
       setCancelling(true);
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders/${order.order_id || order.order_number}/cancel`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: 'Dibatalkan oleh pelanggan di halaman pelacakan' }),
-      });
-      const json = await res.json();
+      const { body: json } = await apiRequest(
+        `/api/v1/commerce/orders/${order.order_id || order.order_number}/cancel`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ reason: 'Dibatalkan oleh pelanggan di halaman pelacakan' }),
+        }
+      );
       if (json.success) {
         await lookupOrder(order.order_number);
       } else {

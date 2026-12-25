@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CORE_API_URL } from '../api';
+import { apiRequest } from '../services/apiClient';
 import {
   ShoppingBag,
   Truck,
@@ -60,8 +60,9 @@ export const OrdersView: React.FC = () => {
         queryParams.set('search', searchQuery.trim());
       }
 
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders?${queryParams.toString()}`);
-      const json = await res.json();
+      const { body: json } = await apiRequest<OrderItem[]>(
+        `/api/v1/commerce/orders?${queryParams.toString()}`
+      );
       if (json.success && Array.isArray(json.data)) {
         setOrders(json.data);
       }
@@ -84,12 +85,10 @@ export const OrdersView: React.FC = () => {
   const handleUpdateFulfillment = async (orderId: string, nextStatus: string) => {
     try {
       setActionLoading(orderId);
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders/${orderId}/fulfillment`, {
+      const { body: json } = await apiRequest(`/api/v1/commerce/orders/${orderId}/fulfillment`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus, notes: `Diperbarui via Studio Operations (${nextStatus})` }),
       });
-      const json = await res.json();
       if (json.success) {
         await fetchOrders();
       } else {
@@ -109,12 +108,10 @@ export const OrdersView: React.FC = () => {
     }
     try {
       setActionLoading(orderId);
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders/${orderId}/cancel`, {
+      const { body: json } = await apiRequest(`/api/v1/commerce/orders/${orderId}/cancel`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: 'Dibatalkan oleh operator Studio' }),
       });
-      const json = await res.json();
       if (json.success) {
         await fetchOrders();
       } else {
@@ -138,15 +135,13 @@ export const OrdersView: React.FC = () => {
     if (!refundModalOrder) return;
     try {
       setRefundSubmitting(true);
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders/${refundModalOrder.id}/refund`, {
+      const { body: json } = await apiRequest(`/api/v1/commerce/orders/${refundModalOrder.id}/refund`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           reason: refundReason.trim() || 'Refund disetujui oleh Administrator Studio',
           restock: refundRestock,
         }),
       });
-      const json = await res.json();
       if (json.success) {
         setRefundModalOrder(null);
         await fetchOrders();

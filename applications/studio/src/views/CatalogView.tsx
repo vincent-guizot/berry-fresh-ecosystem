@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ProductItem } from '../types';
 import { Layers, ThermometerSnowflake, Tag, RefreshCw, AlertCircle } from 'lucide-react';
-import { CORE_API_URL } from '../api';
+import { apiRequest } from '../services/apiClient';
 
 const FALLBACK_PRODUCTS: ProductItem[] = [
   {
@@ -85,14 +85,9 @@ export const CatalogView: React.FC = () => {
   const fetchCatalog = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/catalog/products`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-          setProducts(json.data);
-        }
+      const { ok, body: json } = await apiRequest<ProductItem[]>('/api/v1/catalog/products', {}, 3000);
+      if (ok && json.data && Array.isArray(json.data) && json.data.length > 0) {
+        setProducts(json.data);
       }
     } catch (e) {
       console.warn('Catalog API error, using cached products');
