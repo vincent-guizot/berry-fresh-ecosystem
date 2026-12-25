@@ -28,7 +28,7 @@ npm test              # jalankan test kontrak, OpenAPI, seed, dan route API
 npm run dev
 ```
 
-Swagger UI tersedia di `http://localhost:5000/api/docs` (spesifikasi JSON di `/api/docs.json`).
+Swagger UI tersedia di `http://localhost:5000/api/docs` (spesifikasi JSON di `/api/docs.json` dan salinan statis di [`documentations/api/openapi.articles.json`](../../documentations/api/openapi.articles.json)).
 
 ### 2. Menjalankan UI Pembaca Artikel (Port 5173)
 ```bash
