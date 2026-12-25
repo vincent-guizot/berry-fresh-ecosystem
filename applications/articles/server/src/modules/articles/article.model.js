@@ -92,8 +92,7 @@ const articleSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-articleSchema.index({ slug: 1 });
 articleSchema.index({ category: 1 });
 articleSchema.index({ fruitType: 1 });
 
-module.exports = mongoose.model('Article', articleSchema);
+module.exports = mongoose.models.Article || mongoose.model('Article', articleSchema);

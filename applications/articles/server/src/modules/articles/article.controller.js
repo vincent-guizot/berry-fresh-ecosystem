@@ -1,10 +1,17 @@
-const Article = require('../models/Article');
-const { articlesData } = require('../data/seedData');
-const { getDbStatus } = require('../config/db');
-const { ERROR_CODES } = require('../constants');
-const { buildPagination, sendSuccess, sendError } = require('../common/contract');
+const Article = require('./article.model');
+const { articlesData } = require('../../data/seedData');
+const { getDbStatus } = require('../../config/db');
+const { ERROR_CODES } = require('../../constants');
+const { buildPagination, sendSuccess, sendError } = require('../../common/contract');
 
 let memoryArticles = [...articlesData];
+
+function toSlug(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)+/g, '');
+}
 
 exports.getArticles = async (req, res) => {
   try {
@@ -30,15 +37,13 @@ exports.getArticles = async (req, res) => {
       }
 
       const articles = await Article.find(query).sort({ createdAt: -1 });
-      if (articles.length > 0) {
-        return sendSuccess(req, res, 200, 'Articles retrieved successfully', articles, {
-          pagination: buildPagination(1, Math.max(articles.length, 20), articles.length),
-          count: articles.length,
-        });
-      }
+      return sendSuccess(req, res, 200, 'Articles retrieved successfully', articles, {
+        pagination: buildPagination(1, Math.max(articles.length, 20), articles.length),
+        count: articles.length,
+      });
     }
 
-    // In-memory fallback
+    // In-memory fallback when MongoDB is unavailable
     let filtered = [...memoryArticles];
     if (category && category !== 'All') {
       filtered = filtered.filter((a) => a.category.toLowerCase().includes(category.toLowerCase()));
@@ -75,9 +80,10 @@ exports.getArticleBySlug = async (req, res) => {
         { $inc: { views: 1 } },
         { new: true }
       );
-      if (article) {
-        return sendSuccess(req, res, 200, 'Article retrieved successfully', article);
+      if (!article) {
+        return sendError(req, res, 404, ERROR_CODES.NOT_FOUND, 'Article not found');
       }
+      return sendSuccess(req, res, 200, 'Article retrieved successfully', article);
     }
 
     const article = memoryArticles.find((a) => a.slug === slug || a.id === slug);
@@ -94,7 +100,7 @@ exports.getArticleBySlug = async (req, res) => {
 exports.createArticle = async (req, res) => {
   try {
     const { title, excerpt, content, coverImage, category, fruitType, tags, readTimeMinutes, author } = req.body;
-    if (!title || !content) {
+    if (!title || !String(title).trim() || !content || !String(content).trim()) {
       return sendError(req, res, 400, ERROR_CODES.VALIDATION_ERROR, 'Title and content are required');
     }
 
@@ -102,17 +108,20 @@ exports.createArticle = async (req, res) => {
       return sendError(req, res, 503, ERROR_CODES.SERVICE_UNAVAILABLE, 'Database service unavailable in production mode');
     }
 
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    const slug = toSlug(title);
+    const derivedExcerpt = excerpt && String(excerpt).trim()
+      ? String(excerpt).trim()
+      : String(content).replace(/\s+/g, ' ').trim().slice(0, 160);
 
     const newArticleData = {
-      title,
+      title: String(title).trim(),
       slug,
-      excerpt,
-      content,
+      excerpt: derivedExcerpt,
+      content: String(content),
       coverImage: coverImage || 'https://images.unsplash.com/photo-1464965911861-746a04b4bca6?auto=format&fit=crop&w=1200&q=80',
       category: category || 'Cultivation & Farming',
       fruitType: fruitType || 'Strawberry',
-      tags: tags || ['Fruit', 'Fresh'],
+      tags: Array.isArray(tags) ? tags : ['Fruit', 'Fresh'],
       readTimeMinutes: Number(readTimeMinutes) || 5,
       author: author || {
         name: 'Berry Fresh Specialist',
@@ -148,9 +157,10 @@ exports.likeArticle = async (req, res) => {
         { $inc: { likes: 1 } },
         { new: true }
       );
-      if (updated) {
-        return sendSuccess(req, res, 200, 'Article liked successfully', { likes: updated.likes });
+      if (!updated) {
+        return sendError(req, res, 404, ERROR_CODES.NOT_FOUND, 'Article not found');
       }
+      return sendSuccess(req, res, 200, 'Article liked successfully', { likes: updated.likes });
     }
 
     const article = memoryArticles.find((a) => a.slug === slug || a.id === slug);
@@ -166,13 +176,13 @@ exports.addComment = async (req, res) => {
   try {
     const { slug } = req.params;
     const { authorName, content } = req.body;
-    if (!authorName || !content) {
+    if (!authorName || !String(authorName).trim() || !content || !String(content).trim()) {
       return sendError(req, res, 400, ERROR_CODES.VALIDATION_ERROR, 'Author name and comment content are required');
     }
 
     const newComment = {
-      authorName,
-      content,
+      authorName: String(authorName).trim(),
+      content: String(content).trim(),
       createdAt: new Date(),
     };
 
@@ -182,9 +192,10 @@ exports.addComment = async (req, res) => {
         { $push: { comments: newComment } },
         { new: true }
       );
-      if (updated) {
-        return sendSuccess(req, res, 201, 'Comment added successfully', updated.comments);
+      if (!updated) {
+        return sendError(req, res, 404, ERROR_CODES.NOT_FOUND, 'Article not found');
       }
+      return sendSuccess(req, res, 201, 'Comment added successfully', updated.comments);
     }
 
     const article = memoryArticles.find((a) => a.slug === slug || a.id === slug);
