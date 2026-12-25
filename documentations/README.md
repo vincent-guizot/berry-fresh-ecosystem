@@ -5,7 +5,7 @@ Dokumentasi ekosistem dikelompokkan berdasarkan topik agar mudah dinavigasi.
 ```text
 documentations/
   README.md                 ← indeks ini
-  api/                      ← spesifikasi OpenAPI 3.0.3 (Core API)
+  api/                      ← spesifikasi OpenAPI 3.0.3 (Core API & Articles Server)
   architecture/             ← master blueprint & diagram alur sistem
   database/                 ← skema & ERD DBML (16 skema, 27 tabel)
   guides/                   ← panduan instalasi, backend, frontend, & non-IT
@@ -15,7 +15,8 @@ documentations/
 
 | Dokumen | Kegunaan |
 | ------- | -------- |
-| [OpenAPI 3.0.3 (`openapi.json`)](./api/openapi.json) | Kontrak request/response seluruh endpoint Core API (juga disajikan di `/api/docs` & `/api/docs.json`) |
+| [OpenAPI 3.0.3 — Core API (`openapi.json`)](./api/openapi.json) | Kontrak request/response seluruh endpoint Core API (juga disajikan di `/api/docs` & `/api/docs.json`) |
+| [OpenAPI 3.0.3 — Articles API (`openapi.articles.json`)](./api/openapi.articles.json) | Kontrak request/response seluruh endpoint Articles Server (`10` paths / `12` operasi / `8` schemas) |
 
 ## Arsitektur (`documentations/architecture/`)
 
