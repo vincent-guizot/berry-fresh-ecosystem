@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { ProductCard } from '../../components/ProductCard';
 import { Product } from '../../lib/types';
 import { Search, RefreshCw, AlertCircle } from 'lucide-react';
-import { CORE_API_URL } from '../../lib/api';
+import { apiRequest } from '../../services/apiClient';
 
 const FALLBACK_PRODUCTS: Product[] = [
   {
@@ -92,13 +92,10 @@ export default function CatalogPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/catalog/products?channel=ECOMMERCE`, {
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-      const data = await res.json();
-      if (data && Array.isArray(data.data) && data.data.length > 0) {
-        setProducts(data.data);
+      const { ok, status, body } = await apiRequest<Product[]>('/api/v1/catalog/products?channel=ECOMMERCE', {}, 4000);
+      if (!ok) throw new Error(`HTTP error ${status}`);
+      if (body && Array.isArray(body.data) && body.data.length > 0) {
+        setProducts(body.data);
       }
     } catch (err: any) {
       console.warn('Could not fetch products from Core API, using cached master list:', err.message);

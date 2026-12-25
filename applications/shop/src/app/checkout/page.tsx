@@ -17,7 +17,7 @@ import {
   Copy,
   XCircle,
 } from 'lucide-react';
-import { CORE_API_URL } from '../../lib/api';
+import { apiRequest } from '../../services/apiClient';
 
 export default function CheckoutPage() {
   const { items, updateQuantity, removeFromCart, clearCart, subtotalCents } = useCart();
@@ -49,12 +49,13 @@ export default function CheckoutPage() {
     }
     try {
       setCancelling(true);
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders/${orderConfirmed.order_id || orderConfirmed.order_number}/cancel`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: 'Dibatalkan oleh pelanggan di halaman checkout' }),
-      });
-      const data = await res.json();
+      const { body: data } = await apiRequest(
+        `/api/v1/commerce/orders/${orderConfirmed.order_id || orderConfirmed.order_number}/cancel`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ reason: 'Dibatalkan oleh pelanggan di halaman checkout' }),
+        }
+      );
       if (data.success) {
         setOrderCancelled(true);
       } else {
@@ -90,16 +91,16 @@ export default function CheckoutPage() {
     };
 
     try {
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders/checkout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(8000),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || `Checkout failed with status ${res.status}`);
+      const { ok, status, body: data } = await apiRequest(
+        '/api/v1/commerce/orders/checkout',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+        8000
+      );
+      if (!ok || !data.success) {
+        throw new Error(data.message || `Checkout failed with status ${status}`);
       }
 
       setOrderConfirmed(data.data);
@@ -117,11 +118,9 @@ export default function CheckoutPage() {
     setPaying(true);
     try {
       const targetID = orderConfirmed.order_id || orderConfirmed.order_number;
-      const res = await fetch(`${CORE_API_URL}/api/v1/commerce/orders/${targetID}/pay`, {
+      const { body: data } = await apiRequest(`/api/v1/commerce/orders/${targetID}/pay`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
       });
-      const data = await res.json();
       if (data.success) {
         setPaymentSuccess(true);
       }
