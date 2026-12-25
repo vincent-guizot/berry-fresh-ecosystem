@@ -133,3 +133,48 @@ func TestReservationSweeperEmptyPoolGraceful(t *testing.T) {
 		t.Errorf("Expected 0 swept on nil db pool, got %d", swept)
 	}
 }
+
+func TestCommerceServiceValidationAndMockFlows(t *testing.T) {
+	svc := NewService(NewRepository(nil, nil))
+	ctx := context.Background()
+
+	// Empty items must fail validation
+	if _, err := svc.CheckoutOrder(ctx, OrderCheckoutRequest{CustomerName: "A", CustomerPhone: "08", DeliveryAddress: "Jl"}); err == nil {
+		t.Fatal("expected validation error for empty items")
+	}
+
+	// Zero quantity must fail validation
+	if _, err := svc.CheckoutOrder(ctx, OrderCheckoutRequest{
+		CustomerName:    "Siti",
+		CustomerPhone:   "08123",
+		DeliveryAddress: "Jl. Senopati",
+		Items:           []OrderCheckoutItemInput{{ProductID: "p1", Quantity: 0}},
+	}); err == nil {
+		t.Fatal("expected validation error for non-positive quantity")
+	}
+
+	// Valid mock checkout computes fallback subtotal + fixed cold-chain fee
+	order, err := svc.CheckoutOrder(ctx, OrderCheckoutRequest{
+		CustomerName:    "Siti",
+		CustomerPhone:   "08123",
+		DeliveryAddress: "Jl. Senopati",
+		Items:           []OrderCheckoutItemInput{{ProductID: "p1", Quantity: 2, UnitPriceCents: 38000}},
+	})
+	if err != nil {
+		t.Fatalf("unexpected checkout error: %v", err)
+	}
+	if order["total_amount_cents"] != int64(101000) || order["payment_method"] != "QRIS" {
+		t.Fatalf("unexpected mock checkout order: %+v", order)
+	}
+
+	// Invalid fulfillment status must fail validation
+	if _, _, err := svc.UpdateFulfillment(ctx, "ord-1", "INVALID_STAGE", ""); err == nil {
+		t.Fatal("expected validation error for invalid fulfillment status")
+	}
+
+	// Limit clamping on ListOrders
+	_, _, safeLimit, safeOffset := svc.ListOrders(ctx, "", "", 999, -5)
+	if safeLimit != 50 || safeOffset != 0 {
+		t.Fatalf("expected limit=50 offset=0, got limit=%d offset=%d", safeLimit, safeOffset)
+	}
+}
