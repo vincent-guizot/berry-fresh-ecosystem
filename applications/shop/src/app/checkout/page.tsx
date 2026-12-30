@@ -116,16 +116,18 @@ export default function CheckoutPage() {
   const handleConfirmPayment = async () => {
     if (!orderConfirmed) return;
     setPaying(true);
+    setErrorMessage(null);
     try {
       const targetID = orderConfirmed.order_id || orderConfirmed.order_number;
       const { body: data } = await apiRequest(`/api/v1/commerce/orders/${targetID}/pay`, {
         method: 'POST',
       });
-      if (data.success) {
-        setPaymentSuccess(true);
+      if (!data.success || data.data?.status !== 'PAID') {
+        throw new Error(data.message || 'Konfirmasi pembayaran gagal.');
       }
-    } catch (e) {
       setPaymentSuccess(true);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Pembayaran belum terkonfirmasi. Coba lagi.');
     } finally {
       setPaying(false);
     }
@@ -192,6 +194,7 @@ export default function CheckoutPage() {
             </span>
           </div>
 
+          {errorMessage && <p role="alert" className="text-sm text-rose-700">{errorMessage}</p>}
           {!paymentSuccess && !orderCancelled && (
             <div className="space-y-2">
               <button
