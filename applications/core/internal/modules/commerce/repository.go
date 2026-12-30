@@ -10,6 +10,7 @@ import (
 	"berryfresh/core/internal/outbox"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 )
 
 // Repository encapsulates PostgreSQL ACID transactions and outbox publishing for commerce.
@@ -26,10 +27,11 @@ func (r *Repository) hasPool() bool {
 	return r.db != nil && r.db.Pool != nil
 }
 
-func (r *Repository) recordEvent(ctx context.Context, eventType, aggType, aggID string, payload map[string]interface{}) {
-	if r.outbox != nil {
-		_ = r.outbox.RecordEvent(ctx, eventType, aggType, aggID, payload)
+func (r *Repository) recordEvent(ctx context.Context, tx pgx.Tx, eventType, aggType, aggID string, payload map[string]interface{}) error {
+	if r.outbox == nil {
+		return nil
 	}
+	return r.outbox.RecordEventIn(ctx, tx, eventType, aggType, aggID, payload)
 }
 
 func (r *Repository) CheckoutOrder(ctx context.Context, req OrderCheckoutRequest, orderNumber string) (fiber.Map, error) {
@@ -85,13 +87,16 @@ func (r *Repository) CheckoutOrder(ctx context.Context, req OrderCheckoutRequest
 				FROM inventory.stock_balances sb
 				JOIN traceability.batches b ON b.id = sb.batch_id
 				WHERE sb.facility_id::text = $1 AND sb.product_id::text = $2
-				  AND b.status = 'ACTIVE'
+				  AND b.status = 'ACTIVE' AND sb.quantity_available_base >= $3
 				ORDER BY b.best_before_date ASC
 				LIMIT 1
 				FOR UPDATE OF sb
-			`, defaultWarehouseID, prodID).Scan(&balanceID, &batchID, &availQty)
+			`, defaultWarehouseID, prodID, float64(item.Quantity)).Scan(&balanceID, &batchID, &availQty)
 		}
 
+		if err != nil || balanceID == "" {
+			return nil, validationErr(fmt.Sprintf("Item %d: insufficient available stock", idx+1))
+		}
 		if balanceID != "" {
 			if batchID != "" {
 				itemBatchMap[prodID] = batchID
@@ -169,7 +174,7 @@ func (r *Repository) CheckoutOrder(ctx context.Context, req OrderCheckoutRequest
 		}
 	}
 
-	r.recordEvent(ctx, "order.created", "order", orderNumber, map[string]interface{}{
+	if err := r.recordEvent(ctx, tx, "order.created", "order", orderNumber, map[string]interface{}{
 		"order_id":       orderID,
 		"order_number":   orderNumber,
 		"customer_name":  req.CustomerName,
@@ -178,7 +183,9 @@ func (r *Repository) CheckoutOrder(ctx context.Context, req OrderCheckoutRequest
 		"payment_method": req.PaymentMethod,
 		"warehouse_id":   defaultWarehouseID,
 		"created_at":     time.Now().Format(time.RFC3339),
-	})
+	}); err != nil {
+		return nil, internalErr("Failed to record order event", err)
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, internalErr("Failed to commit order checkout", nil)
@@ -230,11 +237,17 @@ func (r *Repository) PayOrder(ctx context.Context, orderID string) (string, fibe
 		}, nil
 	}
 
-	_, _ = tx.Exec(ctx, `
+	if status != "PENDING_PAYMENT" {
+		return "", nil, badRequest("Only pending orders can be paid")
+	}
+	_, err = tx.Exec(ctx, `
 		UPDATE commerce.orders
 		SET status = 'PAID', paid_at = NOW(), updated_at = NOW()
 		WHERE id::text = $1
 	`, id)
+	if err != nil {
+		return "", nil, internalErr("Failed to update payment", err)
+	}
 
 	rows, err := tx.Query(ctx, `
 		SELECT sr.id::text, sr.stock_balance_id::text, sr.quantity_reserved_base,
@@ -293,13 +306,15 @@ func (r *Repository) PayOrder(ctx context.Context, orderID string) (string, fibe
 		}
 	}
 
-	r.recordEvent(ctx, "payment.success", "order", orderNum, map[string]interface{}{
+	if err := r.recordEvent(ctx, tx, "payment.success", "order", orderNum, map[string]interface{}{
 		"order_id":     id,
 		"order_number": orderNum,
 		"total_amount": totalAmount,
 		"paid_at":      time.Now().Format(time.RFC3339),
 		"status":       "PAID",
-	})
+	}); err != nil {
+		return "", nil, internalErr("Failed to record order event", err)
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return "", nil, internalErr("Failed to commit payment confirmation", nil)
@@ -546,12 +561,14 @@ func (r *Repository) CancelOrder(ctx context.Context, orderID, reason string) (s
 		return "", nil, internalErr("Failed to update order status", nil)
 	}
 
-	r.recordEvent(ctx, "order.cancelled", "order", orderNum, map[string]interface{}{
+	if err := r.recordEvent(ctx, tx, "order.cancelled", "order", orderNum, map[string]interface{}{
 		"order_id":     id,
 		"order_number": orderNum,
 		"reason":       reason,
 		"status":       "CANCELLED",
-	})
+	}); err != nil {
+		return "", nil, internalErr("Failed to record order event", err)
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return "", nil, internalErr("Failed to commit order cancellation", nil)
@@ -699,14 +716,16 @@ func (r *Repository) RefundOrder(ctx context.Context, orderID, reason string, re
 		return "", nil, internalErr("Failed to update order to refunded", err)
 	}
 
-	r.recordEvent(ctx, "order.refunded", "order", orderNum, map[string]interface{}{
+	if err := r.recordEvent(ctx, tx, "order.refunded", "order", orderNum, map[string]interface{}{
 		"order_id":      id,
 		"order_number":  orderNum,
 		"refund_amount": totalAmount,
 		"restocked":     restock,
 		"reason":        reason,
 		"status":        "REFUNDED",
-	})
+	}); err != nil {
+		return "", nil, internalErr("Failed to record order event", err)
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		log.Printf("[RefundOrder] Error committing tx: %v", err)
@@ -753,13 +772,15 @@ func (r *Repository) UpdateFulfillment(ctx context.Context, orderID, nextStatus,
 		return "", nil, internalErr("Failed to update fulfillment status", nil)
 	}
 
-	r.recordEvent(ctx, "order.fulfillment_updated", "order", orderNum, map[string]interface{}{
+	if err := r.recordEvent(ctx, tx, "order.fulfillment_updated", "order", orderNum, map[string]interface{}{
 		"order_id":     id,
 		"order_number": orderNum,
 		"from_status":  currentStatus,
 		"to_status":    nextStatus,
 		"notes":        notes,
-	})
+	}); err != nil {
+		return "", nil, internalErr("Failed to record order event", err)
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return "", nil, internalErr("Failed to commit fulfillment status", nil)

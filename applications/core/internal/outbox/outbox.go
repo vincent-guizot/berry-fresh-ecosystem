@@ -3,6 +3,9 @@ package outbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/jackc/pgx/v5/pgconn"
 	"log"
 	"sync"
 	"time"
@@ -43,9 +46,6 @@ func (s *OutboxService) tryConnectRabbitMQ() {
 		return
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	conn, err := amqp.Dial(s.rabbitmqURL)
 	if err != nil {
 		log.Printf("[Outbox] RabbitMQ connection notice (%v). Events will be queued in PostgreSQL outbox.", err)
@@ -76,13 +76,39 @@ func (s *OutboxService) tryConnectRabbitMQ() {
 		return
 	}
 
+	if err = ch.Confirm(false); err != nil {
+		_ = conn.Close()
+		log.Printf("[Outbox] Cannot enable publisher confirms: %v", err)
+		return
+	}
+	queue, err := ch.QueueDeclare(s.exchange+".orders", true, false, false, false, nil)
+	if err == nil {
+		for _, key := range []string{"order.#", "payment.#"} {
+			if err = ch.QueueBind(queue.Name, key, s.exchange, false, nil); err != nil {
+				break
+			}
+		}
+	}
+	if err != nil {
+		_ = conn.Close()
+		log.Printf("[Outbox] Cannot prepare order queue: %v", err)
+		return
+	}
 	s.amqpConn = conn
 	s.amqpChan = ch
 	log.Printf("[Outbox] Successfully connected to RabbitMQ Exchange '%s'", s.exchange)
 }
 
-// RecordEvent stores an event into audit.outbox_events within an active ACID transaction
+type eventWriter interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
 func (s *OutboxService) RecordEvent(ctx context.Context, eventType, aggregateType, aggregateID string, payload interface{}) error {
+	return s.RecordEventIn(ctx, s.pool, eventType, aggregateType, aggregateID, payload)
+}
+
+// RecordEventIn uses the caller's transaction so rolled-back orders never emit events.
+func (s *OutboxService) RecordEventIn(ctx context.Context, writer eventWriter, eventType, aggregateType, aggregateID string, payload interface{}) error {
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
 		return err
@@ -97,7 +123,7 @@ func (s *OutboxService) RecordEvent(ctx context.Context, eventType, aggregateTyp
 		INSERT INTO audit.outbox_events (event_type, aggregate_type, aggregate_id, payload, status)
 		VALUES ($1, $2, $3, $4, 'PENDING')
 	`
-	_, err = s.pool.Exec(ctx, query, eventType, aggregateType, aggregateID, payloadBytes)
+	_, err = writer.Exec(ctx, query, eventType, aggregateType, aggregateID, payloadBytes)
 	return err
 }
 
@@ -105,6 +131,7 @@ func (s *OutboxService) RecordEvent(ctx context.Context, eventType, aggregateTyp
 func (s *OutboxService) StartWorker(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	go func() {
+		defer ticker.Stop()
 		for {
 			select {
 			case <-ctx.Done():
@@ -124,84 +151,100 @@ func (s *OutboxService) dispatchPendingEvents(ctx context.Context) {
 		return
 	}
 
-	// Reconnect AMQP if lost
-	if s.amqpChan == nil || s.amqpConn == nil || s.amqpConn.IsClosed() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.amqpChan == nil || s.amqpChan.IsClosed() || s.amqpConn.IsClosed() {
+		s.closeLocked()
 		s.tryConnectRabbitMQ()
+		if s.amqpChan == nil {
+			return
+		}
 	}
 
-	query := `
-		SELECT id, event_type, aggregate_type, aggregate_id, payload, retry_count, max_retries
-		FROM audit.outbox_events
-		WHERE status = 'PENDING'
-		ORDER BY created_at ASC
-		LIMIT 20
-		FOR UPDATE SKIP LOCKED
-	`
-
-	rows, err := s.pool.Query(ctx, query)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return
 	}
-	defer rows.Close()
-
-	type PendingItem struct {
-		id, eventType, aggType, aggID string
-		payload                       json.RawMessage
-		retryCount, maxRetries        int
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `
+		SELECT id, event_type, payload, retry_count, max_retries
+		FROM audit.outbox_events
+		WHERE status = 'PENDING'
+		ORDER BY created_at, id
+		LIMIT 20 FOR UPDATE SKIP LOCKED
+	`)
+	if err != nil {
+		return
 	}
-
-	var items []PendingItem
+	type pending struct {
+		id, eventType          string
+		payload                json.RawMessage
+		retryCount, maxRetries int
+	}
+	var items []pending
 	for rows.Next() {
-		var it PendingItem
-		if err := rows.Scan(&it.id, &it.eventType, &it.aggType, &it.aggID, &it.payload, &it.retryCount, &it.maxRetries); err == nil {
-			items = append(items, it)
+		var it pending
+		if err := rows.Scan(&it.id, &it.eventType, &it.payload, &it.retryCount, &it.maxRetries); err != nil {
+			rows.Close()
+			return
 		}
+		items = append(items, it)
+	}
+	rows.Close()
+	if rows.Err() != nil {
+		return
 	}
 
 	for _, item := range items {
-		var publishErr error
-		if s.amqpChan != nil {
-			publishErr = s.amqpChan.PublishWithContext(
-				ctx,
-				s.exchange,
-				item.eventType, // Routing key
-				false,          // mandatory
-				false,          // immediate
-				amqp.Publishing{
-					ContentType:  "application/json",
-					DeliveryMode: amqp.Persistent,
-					MessageId:    item.id,
-					Timestamp:    time.Now(),
-					Type:         item.eventType,
-					Body:         item.payload,
-				},
-			)
-		}
-
-		if publishErr == nil {
-			log.Printf("[Outbox-Relay] Dispatched event '%s' [ID: %s] successfully", item.eventType, item.id)
-			_, _ = s.pool.Exec(ctx, `
-				UPDATE audit.outbox_events 
-				SET status = 'PUBLISHED', published_at = NOW() 
-				WHERE id = $1
-			`, item.id)
-		} else {
-			log.Printf("[Outbox-Relay] Failed dispatch for event '%s': %v", item.eventType, publishErr)
-			if item.retryCount+1 >= item.maxRetries {
-				_, _ = s.pool.Exec(ctx, `
-					UPDATE audit.outbox_events 
-					SET status = 'DEAD_LETTER', error_message = $1, retry_count = retry_count + 1 
-					WHERE id = $2
-				`, publishErr.Error(), item.id)
-			} else {
-				_, _ = s.pool.Exec(ctx, `
-					UPDATE audit.outbox_events 
-					SET retry_count = retry_count + 1, error_message = $1 
-					WHERE id = $2
-				`, publishErr.Error(), item.id)
+		err := s.publish(ctx, item.id, item.eventType, item.payload)
+		if err == nil {
+			_, err = tx.Exec(ctx, `
+				UPDATE audit.outbox_events SET status = 'PUBLISHED', published_at = NOW(), error_message = NULL
+				WHERE id = $1`, item.id)
+			if err != nil {
+				return
 			}
+			continue
 		}
+		log.Printf("[Outbox] Publish failed for %s: %v", item.id, err)
+		s.closeLocked()
+		status := "PENDING"
+		if item.retryCount+1 >= item.maxRetries {
+			status = "DEAD_LETTER"
+		}
+		if _, err = tx.Exec(ctx, `
+			UPDATE audit.outbox_events SET status = $2, retry_count = retry_count + 1, error_message = $3
+			WHERE id = $1`, item.id, status, err.Error()); err != nil {
+			return
+		}
+		break
 	}
+	if err := tx.Commit(ctx); err != nil {
+		log.Printf("[Outbox] Failed to commit dispatch status: %v", err)
+	}
+}
+
+func (s *OutboxService) publish(ctx context.Context, id, eventType string, payload json.RawMessage) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	confirmation, err := s.amqpChan.PublishWithDeferredConfirmWithContext(ctx, s.exchange, eventType, false, false, amqp.Publishing{
+		ContentType: "application/json", DeliveryMode: amqp.Persistent, MessageId: id,
+		Timestamp: time.Now(), Type: eventType, Body: payload,
+	})
+	if err != nil {
+		return err
+	}
+	if confirmation == nil {
+		return errors.New("broker confirmation unavailable")
+	}
+	ack, err := confirmation.WaitContext(ctx)
+	if err != nil {
+		return err
+	}
+	if !ack {
+		return fmt.Errorf("broker rejected event %s", id)
+	}
+	return nil
 }
 
 // RecordInboxProcess records message in audit.inbox_events for deduplication
@@ -231,10 +274,16 @@ func (s *OutboxService) RecordInboxProcess(ctx context.Context, messageID, event
 func (s *OutboxService) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.closeLocked()
+}
+
+func (s *OutboxService) closeLocked() {
 	if s.amqpChan != nil {
 		_ = s.amqpChan.Close()
+		s.amqpChan = nil
 	}
 	if s.amqpConn != nil {
 		_ = s.amqpConn.Close()
+		s.amqpConn = nil
 	}
 }

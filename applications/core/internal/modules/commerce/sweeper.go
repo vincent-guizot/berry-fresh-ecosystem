@@ -104,12 +104,14 @@ func (s *ReservationSweeper) SweepExpiredReservations(ctx context.Context) int {
 
 		// 4. Record outbox event
 		if s.outbox != nil {
-			_ = s.outbox.RecordEvent(sweepCtx, "order.expired", "order", item.orderNumber, map[string]interface{}{
+			if err := s.outbox.RecordEventIn(sweepCtx, tx, "order.expired", "order", item.orderNumber, map[string]interface{}{
 				"order_number": item.orderNumber,
 				"reason":       "Reservation expired after timeout",
 				"quantity":     item.quantity,
 				"status":       "CANCELLED",
-			})
+			}); err != nil {
+				return 0
+			}
 		}
 	}
 
