@@ -20,7 +20,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	db, err := database.Connect(ctx, cfg.DatabaseURL)
+	db, err := database.ConnectConfigured(ctx, cfg)
 	if err != nil {
 		log.Printf("[Worker] Warning: DB error: %v", err)
 	}

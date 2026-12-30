@@ -3,13 +3,34 @@ package database
 import (
 	"context"
 	"log"
+	"net/url"
+	"os"
 	"time"
+
+	"berryfresh/core/internal/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Database struct {
 	Pool *pgxpool.Pool
+}
+
+// ConnectConfigured selects a single database for this process. Only local
+// development may fall back after a failed Neon connection.
+func ConnectConfigured(ctx context.Context, cfg *config.Config) (*Database, error) {
+	db, err := Connect(ctx, cfg.DatabaseURL)
+	if err != nil || db.IsConnected() || cfg.AppEnv != "development" || cfg.DBProvider != "neon" {
+		return db, err
+	}
+	fallback := os.Getenv("LOCAL_DATABASE_URL")
+	target, err := url.Parse(fallback)
+	if err != nil || target.Hostname() != "127.0.0.1" || target.Port() != "1000" {
+		return db, nil
+	}
+	log.Print("[Database] Neon unavailable. Using local PostgreSQL on port 1000.")
+	cfg.DatabaseURL, cfg.DBProvider = fallback, "local"
+	return Connect(ctx, fallback)
 }
 
 func Connect(ctx context.Context, databaseURL string) (*Database, error) {
@@ -22,7 +43,7 @@ func Connect(ctx context.Context, databaseURL string) (*Database, error) {
 	config.MinConns = 5
 	config.MaxConnIdleTime = 15 * time.Minute
 
-	poolCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	poolCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 
 	pool, err := pgxpool.NewWithConfig(poolCtx, config)
@@ -32,6 +53,7 @@ func Connect(ctx context.Context, databaseURL string) (*Database, error) {
 	}
 
 	if err := pool.Ping(poolCtx); err != nil {
+		pool.Close()
 		log.Printf("[Database] Notice: PostgreSQL ping timed out (%v). Running with mock readiness.", err)
 		return &Database{Pool: nil}, nil
 	}

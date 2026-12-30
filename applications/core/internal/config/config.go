@@ -62,6 +62,9 @@ func LoadConfig() *Config {
 	}
 
 	appEnv := getEnv("APP_ENV", "development")
+	if appEnv == "development" {
+		_ = godotenv.Load(".env.neon")
+	}
 	dbURL, dbProvider := resolveDatabaseURL(appEnv)
 
 	return &Config{
@@ -70,7 +73,7 @@ func LoadConfig() *Config {
 		AppPort:          getEnv("APP_PORT", "8080"),
 		DatabaseURL:      dbURL,
 		DBProvider:       dbProvider,
-		RabbitMQURL:      getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+		RabbitMQURL:      getEnv("RABBITMQ_URL", "amqp://guest:guest@127.0.0.1:5672/"),
 		RabbitMQExchange: getEnv("RABBITMQ_EXCHANGE", "berryfresh.events"),
 		RedisURL:         getEnv("REDIS_URL", "redis://localhost:6379/0"),
 		JWTAccessSecret:  getEnv("JWT_ACCESS_SECRET", "berryfresh_jwt_access_secret_2026"),

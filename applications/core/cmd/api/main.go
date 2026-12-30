@@ -34,7 +34,7 @@ func main() {
 	defer cancel()
 
 	// Connect PostgreSQL (Neon / URL / Local localhost:1000 fallback)
-	db, err := database.Connect(ctx, cfg.DatabaseURL)
+	db, err := database.ConnectConfigured(ctx, cfg)
 	if err != nil {
 		log.Printf("[Main] Warning: DB error: %v", err)
 	}
