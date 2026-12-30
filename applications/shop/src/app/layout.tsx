@@ -5,6 +5,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 
 export const metadata: Metadata = {
+  icons: { icon: '/icon.svg' },
   title: 'Berry Fresh Shop — Freshness Connected',
   description: 'Premium fresh berries delivered in strict cold-chain from highland farms.',
 };
